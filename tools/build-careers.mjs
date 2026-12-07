@@ -492,6 +492,10 @@ const OVERRIDES = {
   // overstate typical income. Research (2026-10-19): solo practices around $40–50k, one school's
   // graduates at a ~$27k median four years out. Use p10 / p25 / p75 instead of the usual points.
   "29-1291": { pay: [40, 55, 102] },
+  // Dental hygienists: BLS lists an associate degree, which makes ease "Easy", but entry needs a
+  // competitive accredited program (about 3 years with prerequisites) plus the national written exam
+  // and a state clinical exam for the license. Research (2026-12-07).
+  "29-1292": { ease: "Medium" },
   // Oral and maxillofacial surgeons: the 10th/25th average (145) is dragged down by residents, teaching
   // and part-time posts; use the 25th percentile ($205k) for entry. Median and senior stay computed.
   "29-1022": { pay: o => [payPoint(o.p.p25), payPoint(o.p.med), payPoint(o.p.p75, o.p.p90)] },
