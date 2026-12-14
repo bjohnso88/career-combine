@@ -6,7 +6,9 @@ os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/opt/pw-browsers")
 from playwright.sync_api import sync_playwright
 
 # enjoy/ability: 1-5 per RIASEC letter. b5: 1-5 per trait (agree with positively keyed items).
-# sl: slider values. tf/ab: answers. sj/pa: option index. sub: subject picks. expect: any of these words in the top 10.
+# sl: slider values. tf/ab: answers. sj/pa: option index. sub: subject picks.
+# expect: any of these words has to show up in the TOP 3, not just the top 10 — a list of near-misses isn't useful to a real person.
+# stage: career stage (default "early"); "changer" means the years so far are in another field.
 P = [
  dict(name="Caregiver nurse type", field="healthcare", edu="1", years="2", enjoy=dict(R=3,I=3,A=2,S=5,E=2,C=3), ab=dict(R=3,I=3,A=2,S=4,E=2,C=3),
       b5=dict(E=4,A=5,C=4,N=3,O=3), sl=dict(s_travel=0,s_coding=0,s_comm=0,s_hours=48,s_onsite=95,s_people=85,s_school=3,s_minpay=50,s_target=90),
@@ -64,6 +66,19 @@ P = [
       b5=dict(E=4,A=4,C=4,N=5,O=3), sl=dict(s_travel=0,s_coding=0,s_comm=0,s_hours=55,s_onsite=100,s_people=70,s_school=2,s_minpay=45,s_target=80),
       tf=dict(tf17="t",tf3="t",tf9="t",tf16="t",tf15="f"), ab_=dict(), sub=["safety","health"],
       expect=["firefight","police","emt","paramedic","public safety","sheriff","dispatcher","emergency"]),
+ dict(name="Sports business", field="sports", edu="2", years="2", enjoy=dict(R=2,I=3,A=3,S=4,E=5,C=3), ab=dict(R=2,I=3,A=3,S=4,E=4,C=3),
+      b5=dict(E=5,A=4,C=4,N=3,O=4), sl=dict(s_travel=35,s_coding=5,s_comm=35,s_hours=52,s_onsite=70,s_people=85,s_school=1,s_minpay=45,s_target=110),
+      tf=dict(tf5="t",tf9="t",tf2="f",tf15="f"), ab_=dict(ab1="b",ab3="b"), sub=["sports","media"],
+      expect=["athlet","coach","sports","scout","fitness","recreation","umpire","agents and business managers"]),
+ dict(name="Part-time seeker (low hours)", field="general", edu="1", years="5", enjoy=dict(R=3,I=3,A=3,S=4,E=2,C=4), ab=dict(R=3,I=3,A=3,S=4,E=2,C=4),
+      b5=dict(E=3,A=4,C=4,N=3,O=3), sl=dict(s_travel=0,s_coding=0,s_comm=0,s_hours=24,s_onsite=50,s_people=55,s_school=0,s_minpay=30,s_target=50),
+      tf=dict(tf3="f",tf9="f",tf15="t",tf2="t"), ab_=dict(ab1="a"), sub=[],
+      expect=[], no_flag="Long hours are common"),
+ dict(name="Career changer, 10 years elsewhere", field="other", edu="2", years="10", stage="changer",
+      enjoy=dict(R=2,I=4,A=3,S=4,E=3,C=4), ab=dict(R=2,I=3,A=2,S=3,E=3,C=4),
+      b5=dict(E=3,A=4,C=4,N=3,O=4), sl=dict(s_travel=5,s_coding=25,s_comm=0,s_hours=42,s_onsite=35,s_people=55,s_school=3,s_minpay=50,s_target=95),
+      tf=dict(tf2="t",tf15="t",tf5="f"), ab_=dict(ab2="a"), sub=["tech","money"],
+      expect=["analyst","account","administrat","manager","specialist","technician","coordinator","operations"], no_flag="Long hours are common"),
  dict(name="Undecided new grad (all middle)", field="general", edu="2", years="0.5", enjoy=dict(R=3,I=3,A=3,S=3,E=3,C=3), ab=dict(R=3,I=3,A=3,S=3,E=3,C=3),
       b5=dict(E=3,A=3,C=3,N=3,O=3), sl={}, tf={}, ab_={}, sub=[], expect=[]),
 ]
@@ -74,7 +89,7 @@ def run(path, verbose):
         b=p.chromium.launch(); pg=b.new_page(); pg.goto("file://"+path)
         for per in P:
             r=pg.evaluate("""(per)=>{state.answers={};const A=state.answers;
-              state.profile=Object.assign(blankProfile(),{stage:"early",years:per.years,edu:per.edu,field:per.field});
+              state.profile=Object.assign(blankProfile(),{stage:per.stage||"early",years:per.years,edu:per.edu,field:per.field});
               for(const it of allItems()){
                 if(it.t==="lik"&&it.ri){A[it.id]=per.enjoy[it.ri];A[it.id+"_ab"]=per.ab[it.ri]}
                 else if(it.t==="lik"){const v=per.b5[it.b5];A[it.id]=it.k>0?v:6-v}
@@ -87,11 +102,21 @@ def run(path, verbose):
               }
               const {scored,ready}=analyze();
               return {ready:ready.ready,top:scored.slice(0,10).map(s=>({n:s.car.n,fit:s.fit,why:s.why,flags:s.flags}))}}""",per)
+            # An expected career has to land in the top 3: that is what a person actually reads.
+            top3=[t["n"].lower() for t in r["top"][:3]]
             names=[t["n"].lower() for t in r["top"]]
-            hit=[e for e in per["expect"] if any(e in n for n in names)]
+            hit=[e for e in per["expect"] if any(e in n for n in top3)]
             ok=(not per["expect"]) or bool(hit)
+            why=""
+            if per["expect"] and not hit:
+                deep=[(i+1,e) for e in per["expect"] for i,n in enumerate(names) if e in n]
+                why=" [expected only at rank "+str(min(deep)[0])+"]" if deep else " [nothing expected in the top 10]"
+            nf=per.get("no_flag")
+            if nf:
+                bad=[t["n"] for t in r["top"][:3] if any(nf.lower() in f.lower() for f in t["flags"])]
+                if bad: ok=False; why+=" [flagged \""+nf+"\": "+", ".join(bad)+"]"
             out.append((per["name"],ok,r))
-            print(("OK  " if ok else "MISS")+" "+per["name"]+": "+"; ".join(f'{t["n"][:34]} {t["fit"]}' for t in r["top"][:6]))
+            print(("OK  " if ok else "MISS")+" "+per["name"]+": "+"; ".join(f'{t["n"][:34]} {t["fit"]}' for t in r["top"][:6])+why)
             if verbose:
                 for t in r["top"][:3]: print("      why:",t["why"],"| flags:",t["flags"])
         b.close()
@@ -100,4 +125,4 @@ def run(path, verbose):
 if __name__=="__main__":
     path=os.path.abspath(next((a for a in sys.argv[1:] if not a.startswith("--")),os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","index.html")))
     res=run(path,"--verbose" in sys.argv)
-    print(f"\n{sum(ok for _,ok,_ in res)}/{len(res)} personas got a sensible top 10")
+    print(f"\n{sum(ok for _,ok,_ in res)}/{len(res)} personas got a sensible top 3")

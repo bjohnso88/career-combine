@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Career Combine</title>
-<meta name="description" content="A free, private career assessment. Upload your resume, run the drills, and get a scouting report ranking 46 careers by how well they fit you.">
+<meta name="description" content="A free, private career assessment that runs entirely in your browser. Upload your resume, run the drills, and get a scouting report ranking about 760 careers — every U.S. occupation with national wage data — by how well they fit you.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -1321,10 +1321,13 @@ function scoreCareer(car,P){
   if(car.ease==="Hard"&&U.pat<.35){total-=.03;flags.push("Hard to break into; expect a multi-year path")}
   if(P.allowEdu!=null&&car.edu>P.allowEdu){total-=.05*(car.edu-P.allowEdu);flags.push("Usually needs "+EDU_NEED[car.edu]+", more school than you said you'd take on")}
   // BLS says some jobs (most managers, for example) are usually reached after years in a related job.
-  const yrs=parseFloat(state.profile.years), exp=car.bls&&car.bls.exp;
-  if(exp&&!isNaN(yrs)){
-    if(/5 years or more/i.test(exp)&&yrs<5){total-=.07;flags.push("Usually needs 5+ years in a related job first, so it's a later step rather than a starting point")}
-    else if(/less than 5/i.test(exp)&&yrs<1){total-=.03;flags.push("Usually needs some experience in a related job first")}
+  // Someone changing careers has years of work, but not in a job related to this one, so their
+  // total years don't count toward "experience in a related job".
+  const changer=state.profile.stage==="changer";
+  const yrs=parseFloat(state.profile.years), relYrs=changer?0:yrs, exp=car.bls&&car.bls.exp;
+  if(exp&&!isNaN(relYrs)){
+    if(/5 years or more/i.test(exp)&&relYrs<5){total-=.07;flags.push("Usually needs 5+ years in a related job first, so it's a later step rather than a starting point"+(changer?" (your years so far are in another field)":""))}
+    else if(/less than 5/i.test(exp)&&relYrs<1){total-=.03;flags.push("Usually needs some experience in a related job first"+(changer?", which your current field may not count as":"")) }
   }
   // Willing to train (certification or more)? Lean toward jobs that reward training over ones that need none.
   if(P.sch!=null&&P.sch>=2){const skilled=car.edu>=1||/apprentice|long-term|internship|residency/i.test((car.bls&&car.bls.ojt)||"");total+=skilled?.02:-.02}
@@ -1343,7 +1346,10 @@ function scoreCareer(car,P){
   const topAb=(Object.entries(P.AB).filter(e=>e[1]!=null).sort((a,b)=>b[1]-a[1])[0]||[null])[0];
   const abr=ability!=null&&topAb&&car.r[0]===topAb&&P.AB[topAb]>=.6?["Plays to what you're already good at: "+RNAME[topAb].toLowerCase()+" work, so it should be quicker to break in."]:[];
   const skr=hit.length?["Your resume already shows "+hit.slice(0,3).map(s=>SK[s][0]).join(", ")+"."]:[];
-  const payr=payFit!=null&&payFit>=.9?["Pay lines up: about $"+mid+"k a few years in, against your $"+P.target+"k five-year target."]:[];
+  // Only name the five-year target when it was set; with a floor alone, word it against the floor.
+  const payr=payFit==null||payFit<.9?[]
+    :P.targetSet?["Pay lines up: about $"+mid+"k a few years in, against your $"+P.target+"k five-year target."]
+    :["Pay clears the floor you set: about $"+mid+"k a few years in, against your $"+P.minPay+"k minimum."];
   const cons=parts.filter(x=>x.p>=.18*x.w&&x.p>.08).sort((a,b)=>b.p-a.p).slice(0,2)
     .map(x=>x.diff>0?"Asks for more "+DIMS[x.k]+" than you want.":"Less "+DIMS[x.k]+" than you'd like.");
   const gapsSk=car.sk.filter(s=>!P.skills.has(s));
