@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:"Barlow Condensed";font-weight:700;src:url(../fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(../fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:400;src:url(../fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;src:url(../fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:500;src:url(../fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1200px;height:630px;background:#14202b;color:#fff;font-family:"IBM Plex Sans",sans-serif;overflow:hidden;position:relative}
+/* yard lines, like a combine field */
+.field{position:absolute;inset:0;background:
+  repeating-linear-gradient(90deg,rgba(255,255,255,.055) 0 2px,transparent 2px 120px)}
+.glow{position:absolute;right:-180px;top:-180px;width:620px;height:620px;border-radius:50%;background:radial-gradient(circle,rgba(29,78,137,.55),transparent 70%)}
+.wrap{position:relative;padding:72px 80px;height:100%;display:flex;flex-direction:column;justify-content:space-between}
+.kick{font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:22px;letter-spacing:.18em;text-transform:uppercase;color:#9fb3c4}
+h1{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:132px;line-height:.92;letter-spacing:-.01em}
+h1 em{font-style:normal;color:#c8102e}
+.sub{font-size:31px;line-height:1.35;max-width:880px;color:#dce5ec;margin-top:22px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.chip{font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:20px;padding:9px 18px;border:1px solid rgba(255,255,255,.28);border-radius:999px;color:#cfdae3}
+.bar{position:absolute;left:0;bottom:0;height:12px;width:100%;background:linear-gradient(90deg,#c8102e 0 38%,#1d4e89 38% 100%)}
+</style></head><body>
+<div class="field"></div><div class="glow"></div>
+<div class="wrap">
+  <div>
+    <div class="kick">Scouting report for your career</div>
+    <h1>Career<br><em>Combine</em></h1>
+  </div>
+  <div>
+    <p class="sub">A free career assessment that runs entirely in your browser. Answer the drills, and about 760 careers &mdash; every U.S. occupation with national wage data &mdash; get ranked by how well they fit you.</p>
+    <div class="row" style="margin-top:28px">
+      <span class="chip">No account</span><span class="chip">No tracking</span>
+      <span class="chip">Nothing leaves your device</span><span class="chip">BLS + O*NET data</span>
+    </div>
+  </div>
+</div>
+<div class="bar"></div>
+</body></html>

@@ -55,12 +55,30 @@ is read on the visitor's device, and answers are saved in that browser's
 `localStorage` so people can stop and come back. A backup/restore option on the
 start page moves answers between devices.
 
-The only outside requests are Google Fonts, plus libraries loaded from jsDelivr
-only when they're needed: [pdf.js](https://github.com/mozilla/pdf.js) and
-[mammoth](https://github.com/mwilliamson/mammoth.js) to read an uploaded PDF or
-Word resume, and [jsPDF](https://github.com/parallax/jsPDF) and
-[html2canvas](https://github.com/niklasvh/html2canvas) to make the results PDF.
-All of them run in the browser.
+Fonts are served from this site, so **loading the page makes no third-party
+request at all**. The woff2 files are in `fonts/` (Barlow and IBM Plex, both SIL
+Open Font License 1.1, licenses alongside them), taken from the `@fontsource`
+packages and subset to Latin. There are no Google Fonts preconnects and no
+Google requests.
+
+Four libraries are still loaded from jsDelivr, but only at the moment they're
+needed and never on a first page load: [pdf.js](https://github.com/mozilla/pdf.js)
+and [mammoth](https://github.com/mwilliamson/mammoth.js) when someone uploads a
+PDF or Word resume, and [jsPDF](https://github.com/parallax/jsPDF) and
+[html2canvas](https://github.com/niklasvh/html2canvas) when someone clicks
+Download PDF. Each is pinned to a version *and* to a subresource-integrity
+hash with `crossorigin="anonymous"`, so a file that doesn't match the hash is
+refused by the browser instead of run, and no cookies go with the request. Run
+`bash tools/sri.sh` to regenerate the hashes after bumping a version. All of
+them run in the browser; nothing about the visitor is sent anywhere.
+
+The one remaining unhashed file is pdf.js's worker, which pdf.js fetches itself
+rather than through a `<script>` tag, so it can't carry an integrity attribute.
+It's pinned to the same version as pdf.js.
+
+The link preview image (`og.png`) is a fixed card built from
+`tools/og-image.html`; it never contains anything about a visitor. Rebuild it
+with `node tools/make-og.mjs` (needs Playwright installed).
 
 ## Files
 

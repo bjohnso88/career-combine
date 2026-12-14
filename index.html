@@ -5,10 +5,37 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Career Combine</title>
 <meta name="description" content="A free, private career assessment that runs entirely in your browser. Upload your resume, run the drills, and get a scouting report ranking about 760 careers — every U.S. occupation with national wage data — by how well they fit you.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="canonical" href="https://careercombine.bixjohnson.com/">
+<!-- Link preview. The image is a fixed card (tools/og-image.html, rebuilt with tools/make-og.mjs);
+     nothing about a visitor or their answers is ever in it, or anywhere else off their device. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Career Combine">
+<meta property="og:url" content="https://careercombine.bixjohnson.com/">
+<meta property="og:title" content="Career Combine — a free, private career assessment">
+<meta property="og:description" content="Run the drills and get a scouting report: about 760 careers ranked by how well they fit you, with the reasons behind each one. Everything stays in your browser — no account, no tracking.">
+<meta property="og:image" content="https://careercombine.bixjohnson.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Career Combine: a free career assessment that runs entirely in your browser.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Career Combine — a free, private career assessment">
+<meta name="twitter:description" content="Run the drills and get a scouting report: about 760 careers ranked by how well they fit you. Everything stays in your browser.">
+<meta name="twitter:image" content="https://careercombine.bixjohnson.com/og.png">
+<link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Fonts are served from this site, not Google, so visiting makes no third-party request at all.
+   Barlow (SIL Open Font License 1.1, fonts/LICENSE-Barlow.txt) and IBM Plex (SIL Open Font
+   License 1.1, fonts/LICENSE-IBM-Plex.txt). Latin subsets, from the @fontsource packages.
+   Anything outside these unicode ranges falls back to the system font in the stack below. */
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-sans-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-sans-latin-ext-500-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/ibm-plex-sans-latin-ext-600-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 /* One narrow column, sticky progress header, one short section per screen; results read like a scouting report */
 :root{
   --bg:#eef2f5; --surface:#ffffff; --ink:#14202b; --muted:#5a6b79; --line:#d5dde4;
@@ -1547,15 +1574,21 @@ function addSkill(){
   ids.forEach(id=>{if(!pr.manual.includes(id))pr.manual.push(id);pr.off=pr.off.filter(x=>x!==id)});
   inp.value="";save();renderSkillChips();
 }
-const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+/* The only outside requests this app ever makes: two libraries for reading an uploaded resume and
+   two for building the results PDF, each pinned to a version and to a subresource-integrity hash,
+   so a changed file on the CDN is refused by the browser rather than run. Regenerate the hashes
+   with tools/sri.sh after bumping a version. */
+const PDFJS=['https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js','sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e'];
+// The worker is fetched by pdf.js itself, not by a <script> tag, so it can't carry an integrity
+// attribute; it is pinned to the same version as pdf.min.js above.
 const PDFJS_WORKER='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-const MAMMOTH='https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js';
+const MAMMOTH=['https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js','sha384-/cXAMbzovUIKbBERjPmR3SnPTh8siWr5lsvFYj1Uq4XP0yaJUZJmsh0YXyGv5P0y'];
 /* Results PDF: jsPDF + html2canvas (both MIT), loaded only when someone clicks Download PDF.
    Everything runs in the browser, so results still never leave the device.
    Each block on the results page (a career card, a panel, a heading) becomes one image, and blocks
    are packed onto letter-size pages so a card is never cut in half. */
-const JSPDF='https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
-const HTML2CANVAS='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+const JSPDF=['https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js','sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3'];
+const HTML2CANVAS=['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js','sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H'];
 async function downloadPdf(btn){
   const label=btn?btn.textContent:"", root=document.documentElement, prevTheme=root.getAttribute("data-theme");
   const closed=[...app.querySelectorAll("details.res:not([open]),details.method:not([open])")];
@@ -1599,7 +1632,9 @@ async function downloadPdf(btn){
     if(btn){btn.disabled=false;btn.textContent=label}
   }
 }
-function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>rej(new Error("Couldn't load the file reader. Check your connection, or paste the text instead."));document.head.appendChild(s)})}
+/* Takes [url, "sha384-..."]. The browser checks the hash before running the file, and anonymous
+   crossorigin keeps cookies out of the request (integrity needs CORS to apply at all). */
+function loadScript([src,integrity]){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;if(integrity)s.integrity=integrity;s.crossOrigin="anonymous";s.onload=res;s.onerror=()=>rej(new Error("Couldn't load the file reader. Check your connection, or paste the text instead."));document.head.appendChild(s)})}
 async function readFile(file){
   const n=file.name.toLowerCase();
   if(n.endsWith(".pdf")){
@@ -1697,13 +1732,65 @@ function analyze(){
 }
 
 let lastScored=[];
-/* Career lookup on the results page: every word must appear in the name or job titles. */
+/* What people type for a job versus what BLS calls it. Each key is matched after the plural is
+   stripped, so "cops" finds "police" too. Values are matched as substrings of the career name and
+   its job titles, so one of them is enough. */
+const SEARCH_SYN={
+  cop:["police"],policeman:["police"],policewoman:["police"],officer:["police","officer"],detective:["detective","investigator"],
+  programmer:["programmer","developer","software"],coder:["developer","software"],dev:["developer"],devops:["developer","network","systems"],
+  sysadmin:["network and computer systems administrator","systems administrator"],itsupport:["computer support"],
+  nurse:["registered nurse","nurse"],rn:["registered nurse"],np:["nurse practitioner"],lpn:["licensed practical"],cna:["nursing assistant"],
+  doctor:["physician","surgeon","doctor"],md:["physician"],pa:["physician assistant"],
+  vet:["veterinar"],dentist:["dentist"],shrink:["psychologist","psychiatrist"],
+  lawyer:["lawyer","attorney","judge"],paralegal:["paralegal","legal"],
+  teacher:["teacher","instructor","educat"],professor:["postsecondary","teacher"],prof:["postsecondary"],
+  mechanic:["mechanic","technician","repairer"],electrician:["electrician","electrical"],plumber:["plumber","pipefitter"],
+  accountant:["accountant","auditor"],cpa:["accountant","auditor"],bookkeeper:["bookkeeping"],
+  therapist:["therapist","therapy","counselor"],counselor:["counselor","therapist"],socialworker:["social worker"],
+  fireman:["firefighter"],firefighter:["firefighter","fire"],emt:["emergency medical","paramedic"],medic:["paramedic","emergency medical"],
+  pilot:["pilot","aircraft"],trucker:["truck driver","heavy and tractor"],driver:["driver","driving"],
+  chef:["chef","cook"],cook:["cook","chef"],baker:["baker","baking"],waiter:["waiter","server","food server"],waitress:["waiter","server"],server:["waiter","food server"],
+  barber:["barber","hairdress"],hairdresser:["hairdress","barber","cosmetolog"],
+  realtor:["real estate"],agent:["agent"],salesman:["sales"],saleswoman:["sales"],salesperson:["sales"],
+  banker:["financial","teller","loan"],ceo:["chief executive"],cfo:["financial manager"],coo:["general and operations"],
+  hr:["human resources"],recruiter:["human resources","recruit"],
+  journalist:["reporter","news","journal"],writer:["writer","author","editor"],
+  marketer:["marketing","market research"],designer:["designer","design"],architect:["architect"],
+  janitor:["janitor","cleaner"],secretary:["secretary","assistant"],librarian:["librarian","library"],
+  pharmacist:["pharmac"],welder:["welder","welding"],machinist:["machinist","machine"],farmer:["farmer","farm","agricultur"],
+  scientist:["scientist","science"],engineer:["engineer"],analyst:["analyst"],trainer:["trainer","training","coach"],coach:["coach","trainer"],
+};
+/* Singular form of a typed word, so "nurses", "babies" and "coaches" find the same jobs as the
+   singular. Deliberately crude: it only has to match a job title. */
+function singular(w){
+  if(w.length>4&&/ies$/.test(w))return w.slice(0,-3)+"y";
+  if(w.length>4&&/(sses|shes|ches|xes|zes)$/.test(w))return w.slice(0,-2);
+  if(w.length>3&&/s$/.test(w)&&!/(ss|us|is)$/.test(w))return w.slice(0,-1);
+  return w;
+}
+/* A typed word of four letters or fewer has to match a whole word (give or take a plural), or
+   "cop" pulls in copy markers and copilots. Longer words match anywhere, so "nurse" still finds
+   nursing assistants. Synonyms are always matched as substrings. */
+const rxCache={};
+const wordHit=(t,w)=>{
+  if(w.length>4)return t.includes(w);
+  const rx=rxCache[w]||(rxCache[w]=new RegExp("\\b"+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(s|es)?\\b"));
+  return rx.test(t);
+};
+/* Career lookup on the results page: every word must appear in the name or job titles, as typed,
+   as its singular, or as one of the words people use for the same job. */
 function searchCareers(q){
   const words=q.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=2);
   if(!words.length)return [];
-  const exact=x=>x.s.car.n.toLowerCase()===q.trim().toLowerCase()?1:0;
-  return lastScored.map((s,i)=>({s,i,t:(s.car.n+' '+(s.car.titles||'')).toLowerCase()})).filter(x=>words.every(w=>x.t.includes(w)))
-    .sort((a,b)=>(exact(b)-exact(a))||(b.s.car.n.toLowerCase().includes(words[0])-a.s.car.n.toLowerCase().includes(words[0]))||a.i-b.i).slice(0,8);
+  const alts=words.map(w=>{const sg=singular(w);
+    return {typed:[...new Set([w,sg])],syn:[...new Set([...(SEARCH_SYN[w]||[]),...(SEARCH_SYN[sg]||[])])]}});
+  const hit=(t,a)=>a.typed.some(w=>wordHit(t,w))||a.syn.some(w=>t.includes(w));
+  const ql=q.trim().toLowerCase();
+  // Rank: an exact name, then a name (not just a job title) that matches, then by fit.
+  const score=x=>(x.s.car.n.toLowerCase()===ql?4:0)+(alts.every(a=>hit(x.nm,a))?2:0)+(hit(x.nm,alts[0])?1:0);
+  return lastScored.map((s,i)=>({s,i,nm:s.car.n.toLowerCase(),t:(s.car.n+' '+(s.car.titles||'')).toLowerCase()}))
+    .filter(x=>alts.every(a=>hit(x.t,a)))
+    .sort((a,b)=>score(b)-score(a)||a.i-b.i).slice(0,8);
 }
 /* Near-copies. BLS splits some occupations into variants that read almost the same to a person
    (five kinds of cook, four kinds of special education teacher), and a top 10 made of four of them
