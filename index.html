@@ -252,7 +252,6 @@ body.pdfmode .noprint,body.pdfmode .nav,body.pdfmode details.note,body.pdfmode .
 
 <script src="careers.js"></script>
 <script src="careers-bls.js"></script>
-<script src="careers-research.js" defer></script>
 <script>
 "use strict";
 /* ============================================================
@@ -1878,6 +1877,11 @@ function renderResults(){
     '<p><b>Limits.</b> This is a short self-report tool, not a validated assessment. Career profiles are estimates, and how you feel today shifts answers. Use the top 5–10 as a shortlist to test against real job postings and conversations, not as a verdict.</p></div></details></div>';
   h+='<div class="nav"><button class="btn ghost" data-go="'+(PAGES.length-1)+'">← Back to questions</button><button class="btn" data-go="-1">Backup & settings</button></div>';
   app.innerHTML=h; updateHeader();
+  // The AI ratings in the index move the fit scores, so the first time it lands, draw again.
+  loadResearchIndex().then(()=>{
+    if(!researchRedrawn){researchRedrawn=true;renderResults();return}
+    fillResearch();
+  });
 }
 function dirsPanel(){
   const d=fieldDirs(); if(!d)return '';
@@ -1937,10 +1941,43 @@ function subline(c){
   if(c.start&&c.end)return c.start+" → "+c.end;
   return (c.bls?"Median pay "+c.bls.pay.med+" · ":"")+cap(EDU_NEED[c.edu]);
 }
-/* Deeper research (careers-research.js, loaded after the page so it never slows startup).
-   Not every career has it yet; the weekly research task adds about 20 a week. */
-const researchOf=c=>typeof CAREER_RESEARCH!=="undefined"&&CAREER_RESEARCH[c.id]||null;
-const aiLabel=c=>{const r=researchOf(c);return r?r.ai.rating:c.ai};
+/* Deeper research. The source is careers-research.js, about 3 MB, which the app never loads;
+   tools/research.mjs splits it into what the browser actually fetches, from this same site:
+     research/index.json   id -> [AI exposure rating, date checked], about 26 KB, fetched once
+                           in the background after the page is up. The ratings feed the outlook
+                           part of the score, so this one is wanted before results are read.
+     research/<id>.json    one career's full write-up, about 4 KB, fetched only for the cards
+                           on screen and for careers someone looks up.
+   Before any of it arrives, scoring and the page work exactly as they do for a career with no
+   research at all. Not every career has research; the weekly task adds about 20 a week. */
+const CAREER_RESEARCH={};   // id -> full record, filled in as files arrive
+let RESEARCH_INDEX=null;    // id -> [rating, checked], null until index.json lands
+let researchIndexAt=null;
+function loadResearchIndex(){
+  return researchIndexAt||(researchIndexAt=fetch("research/index.json").then(r=>r.ok?r.json():{})
+    .catch(()=>({})).then(j=>{RESEARCH_INDEX=j;return j}));
+}
+const researchAt={};
+function loadResearch(id){
+  if(CAREER_RESEARCH[id])return Promise.resolve(CAREER_RESEARCH[id]);
+  if(!RESEARCH_INDEX||!RESEARCH_INDEX[id])return Promise.resolve(null);
+  return researchAt[id]||(researchAt[id]=fetch("research/"+encodeURIComponent(id)+".json")
+    .then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{if(j)CAREER_RESEARCH[id]=j;return j}));
+}
+/* Fill in the "Deeper look" section of every card on screen, each from its own small file. */
+let researchRedrawn=false;
+function fillResearch(){
+  loadResearchIndex().then(()=>{
+    for(const el of app.querySelectorAll("[data-rid]")){
+      const id=el.dataset.rid, c=C.find(x=>x.id===id); if(!c||el.firstChild)continue;
+      if(CAREER_RESEARCH[id]){el.innerHTML=researchBlock(c);continue}
+      loadResearch(id).then(r=>{if(r&&el.isConnected)el.innerHTML=researchBlock(c)});
+    }
+  });
+}
+const researchOf=c=>CAREER_RESEARCH[c.id]||null;
+const aiLabel=c=>{const r=researchOf(c);if(r)return r.ai.rating;
+  const ix=RESEARCH_INDEX&&RESEARCH_INDEX[c.id];return ix?ix[0]:c.ai};
 const niceDate=d=>{const t=new Date(d+"T12:00:00");return isNaN(t)?d:t.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})};
 function researchBlock(c){
   const r=researchOf(c); if(!r)return '';
@@ -1982,8 +2019,8 @@ function resultCard(s,rank,open,g){
   (mySkillsCount()?'<div class="small"><strong>Skills to build:</strong> '+(s.gapsSk.length?esc(s.gapsSk.slice(0,3).map(k=>SK[k][0]).join(", ")):"none of the core ones — go deeper")+'</div>':'')+
   '<div class="small"><strong>Search for:</strong> '+esc(c.titles)+'</div>'+(c.step?'<div class="small"><strong>'+(c.gen?'Path in':'First move')+':</strong> '+esc(c.step)+'</div>':'')+
   (more.length?'<div class="small"><strong>BLS splits this into '+(more.length+1)+' jobs</strong>, each scored on its own and folded into one card here: '+[s,...more].map(x=>'<button type="button" class="linkbtn" data-find="'+esc(x.car.n)+'">'+esc(x.car.n)+'</button> '+x.fit+'%').join(' · ')+'. Everything below is for '+esc(c.n)+'.</div>':'')+
-  blsBlock(c)+researchBlock(c)+relBlock(c)+
-  (c.gen?'<div class="small">'+(c.est?'This job has little O*NET data, so much of its profile is estimated from similar jobs. ':'')+'Profile computed from O*NET job data'+(researchOf(c)?'.':'; AI exposure not rated yet.')+'</div>':'')+
+  blsBlock(c)+'<div data-rid="'+esc(c.id)+'">'+researchBlock(c)+'</div>'+relBlock(c)+
+  (c.gen?'<div class="small">'+(c.est?'This job has little O*NET data, so much of its profile is estimated from similar jobs. ':'')+'Profile computed from O*NET job data'+(aiLabel(c)==="Not rated yet"?'; AI exposure not rated yet.':'.')+'</div>':'')+
   '<div class="small">'+[["Interest match",s.interest],["ability match",s.ability],["resume match",s.skillFit],["subject match",s.subjFit],["work-style match",s.dimSim],["pay match",s.payFit],["outlook",s.outlook&&s.outlook.v]].filter(x=>x[1]!=null).map(x=>x[0]+' '+pct(x[1])).join(' · ').replace(/^./,c=>c.toUpperCase())+'</div></div></details>';
 }
 function mySkillsCount(){return mySkills().size}
@@ -2113,6 +2150,7 @@ app.addEventListener("input",e=>{
     if(!q){out.innerHTML="";return}
     const hits=searchCareers(q);
     out.innerHTML=hits.length?hits.map((x,j)=>resultCard(x.s,"#"+(x.i+1),hits.length===1||(j===0&&x.s.car.n.toLowerCase()===q.toLowerCase()))).join(""):'<p class="small">No career matches “'+esc(q)+'”. Try a broader word.</p>';
+    fillResearch();   // a looked-up career fetches its own write-up, same as a top-10 card
     return}
   if(t.dataset.sl){const it=allItems().find(x=>x.id===t.dataset.sl);state.answers[it.id]=Number(t.value);
     const v=document.getElementById("val-"+it.id);v.textContent=it.fmt(Number(t.value));v.classList.remove("unset");
@@ -2181,8 +2219,9 @@ document.getElementById("themeBtn").addEventListener("click",()=>{
 try{const t=localStorage.getItem("careerCombine.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
 
 render();
-// Research loads after the page (defer). If someone lands straight on their results, redraw once it arrives.
-document.addEventListener("DOMContentLoaded",()=>{if(typeof CAREER_RESEARCH!=="undefined"&&Object.keys(CAREER_RESEARCH).length&&app.querySelector("details.res"))render()});
+/* Start the 26 KB research index in the background once the page is up, so it's long since
+   arrived by the time anyone reaches their results. Nothing waits on it. */
+(window.requestIdleCallback||(f=>setTimeout(f,1200)))(()=>loadResearchIndex());
 updateLive();
 window.__combine={get state(){return state},set state(v){state=v},analyze,detectSkills,go,render};
 </script>

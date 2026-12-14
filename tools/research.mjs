@@ -1,8 +1,16 @@
 // Career research helper (no dependencies; Node 18+).
 //
 //   node tools/research.mjs next [N]   which careers to research next (default 20), as JSON
-//   node tools/research.mjs check      validate careers-research.js; exits 1 on problems
+//   node tools/research.mjs check      validate careers-research.js and check research/ is in step
+//   node tools/research.mjs split      write research/ from careers-research.js (run after editing it)
 //   node tools/research.mjs status     how many careers are researched, and how old the oldest is
+//
+// careers-research.js is the source: one file, about 3 MB, edited by the weekly research task and
+// reviewed in a pull request. The app never loads it (see .assetsignore). "split" turns it into
+// what the browser fetches:
+//   research/index.json   id -> [AI exposure rating, date checked], about 26 KB, fetched once
+//   research/<id>.json    one career's full record, about 4 KB, fetched only when it's on screen
+// Run "split" and commit research/ whenever careers-research.js changes.
 //
 // Order for "next":
 //   1. Careers with no research yet: the hand-tuned careers (careers.js) first, since they
@@ -72,13 +80,46 @@ if (cmd === "next") {
     const extra = Object.keys(r).filter(k => ![...TEXT, "ai", "sources", "checked"].includes(k));
     if (extra.length) problems.push(`${at} unknown field(s): ${extra.join(", ")}`);
   }
+  // research/ is what the app actually fetches, so it has to match the source.
+  const dir = path.join(ROOT, "research");
+  if (!fs.existsSync(dir)) problems.push(`research/ is missing; run: node tools/research.mjs split`);
+  else {
+    const onDisk = new Set(fs.readdirSync(dir));
+    const out = [];
+    for (const [id, r] of Object.entries(research)) {
+      const at = path.join(dir, id + ".json");
+      if (!onDisk.has(id + ".json")) out.push(id);
+      else if (fs.readFileSync(at, "utf8") !== JSON.stringify(r)) out.push(id);
+    }
+    const extra = [...onDisk].filter(f => f !== "index.json" && !research[f.replace(/\.json$/, "")]);
+    if (out.length || extra.length || !onDisk.has("index.json"))
+      problems.push(`research/ is out of step with careers-research.js (${out.length} to write, ${extra.length} to remove); run: node tools/research.mjs split`);
+  }
   if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
-  console.log(`careers-research.js OK: ${Object.keys(research).length} careers`);
+  console.log(`careers-research.js OK: ${Object.keys(research).length} careers, research/ in step`);
+} else if (cmd === "split") {
+  const dir = path.join(ROOT, "research");
+  fs.mkdirSync(dir, { recursive: true });
+  const index = {};
+  const wanted = new Set(["index.json"]);
+  for (const [id, r] of Object.entries(research)) {
+    index[id] = [r.ai.rating, r.checked];
+    const file = id + ".json";
+    wanted.add(file);
+    const body = JSON.stringify(r);
+    const at = path.join(dir, file);
+    // Only rewrite what changed, so a split after one new career makes a one-file diff.
+    if (!fs.existsSync(at) || fs.readFileSync(at, "utf8") !== body) fs.writeFileSync(at, body);
+  }
+  fs.writeFileSync(path.join(dir, "index.json"), JSON.stringify(index));
+  const stale = fs.readdirSync(dir).filter(f => !wanted.has(f));
+  stale.forEach(f => fs.unlinkSync(path.join(dir, f)));
+  console.log(`research/: ${Object.keys(index).length} careers` + (stale.length ? `, removed ${stale.length} no longer in careers-research.js` : ""));
 } else if (cmd === "status") {
   const done = careers.filter(c => research[c.id]);
   const dates = done.map(c => research[c.id].checked).sort();
   console.log(`${done.length} of ${careers.length} careers researched` + (dates.length ? `; oldest check ${dates[0]}, newest ${dates[dates.length - 1]}` : ""));
 } else {
-  console.error("usage: node tools/research.mjs next [N] | check | status");
+  console.error("usage: node tools/research.mjs next [N] | check | split | status");
   process.exit(2);
 }

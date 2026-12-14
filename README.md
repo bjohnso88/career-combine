@@ -87,7 +87,10 @@ with `node tools/make-og.mjs` (needs Playwright installed).
 | `index.html` | The app: page, styles, questions, scoring, and results |
 | `careers.js` | The 46 hand-tuned careers. Edit these by hand |
 | `careers-bls.js` | Every other U.S. occupation, generated from BLS and O*NET data. Don't edit by hand; rebuild it (see [Career data](#career-data)) |
-| `careers-research.js` | A deeper look at each career (pay right now, outlook, AI impact, what people in the job say, how people get there), with sources and a "last checked" date. Added about 20 careers a week (see [Career research](#career-research)) |
+| `careers-research.js` | A deeper look at each career (pay right now, outlook, AI impact, what people in the job say, how people get there), with sources and a "last checked" date. Added about 20 careers a week (see [Career research](#career-research)). The source file; the app never loads it |
+| `research/` | What the browser actually fetches: `index.json` (AI rating and check date per career, about 26 KB) and one small file per career, generated from `careers-research.js` |
+| `fonts/` | The three fonts, served from this site instead of Google (see [Privacy](#privacy)) |
+| `og.png` | The link preview image, built from `tools/og-image.html` |
 | `tools/` | The script that builds `careers-bls.js` and its download helper. Not published |
 | `source-data/bls/` | The two BLS files the build uses (see [Career data](#career-data)). Not published |
 | `.github/workflows/build-careers.yml` | The GitHub Action that rebuilds `careers-bls.js` on GitHub's servers |
@@ -252,10 +255,26 @@ To build on your own computer instead: `bash tools/fetch-data.sh`, then
 
 ## Career research
 
-`careers-research.js` adds a "Deeper look" section to each researched career's card
-(collapsed by default, with sources and a "last checked" date), and replaces "AI
-exposure: Not rated yet" with a researched rating. Careers without research just don't
-show the section. The file loads after the page, so it never slows down startup.
+Research adds a "Deeper look" section to each researched career's card (collapsed by
+default, with sources and a "last checked" date), replaces "AI exposure: Not rated yet"
+with a researched rating, and feeds the outlook part of the score. Careers without
+research just don't show the section.
+
+**How it's stored.** `careers-research.js` is the source: one file, about 3 MB, which
+the research task edits and a pull request reviews. The app never loads it (it's in
+`.assetsignore`). `node tools/research.mjs split` turns it into what the browser
+fetches, which is committed as `research/`:
+
+| File | Size | When it's fetched |
+| --- | --- | --- |
+| `research/index.json` | ~26 KB | Once, in the background after the page is up. Holds each career's AI rating and check date, which is all the scoring needs |
+| `research/<id>.json` | ~4 KB | Only for the cards on screen: the ten results, and any career someone looks up |
+
+That took the first load from about 4 MB to about 1 MB. Scoring and the page work the
+same before any of it arrives — a career with no research yet behaves exactly as it did.
+The [Split career research](.github/workflows/split-research.yml) Action reruns `split`
+and commits `research/` whenever `careers-research.js` changes, so the research task
+doesn't have to.
 
 A weekly Claude scheduled task researches the next 20 careers and opens a new pull
 request each time (title starting "Career research:"); nothing goes live until it's
@@ -266,7 +285,9 @@ then tech, healthcare, and trades jobs (biggest employment first), then everythi
 once every career is done, the oldest check comes up again (about once a year).
 
 - `node tools/research.mjs next 20` lists the next careers to research
-- `node tools/research.mjs check` validates the file (fields, dates, sources)
+- `node tools/research.mjs check` validates the file (fields, dates, sources) and that
+  `research/` matches it
+- `node tools/research.mjs split` rewrites `research/` from `careers-research.js`
 - `node tools/research.mjs status` shows how many are done
 
 Research never edits `careers-bls.js` (it's rebuilt monthly). If research shows a

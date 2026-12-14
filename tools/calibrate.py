@@ -10,12 +10,25 @@
 import os,sys,json,statistics as st
 os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH","/opt/pw-browsers")
 from playwright.sync_api import sync_playwright
+# The app fetches research/*.json, which a file:// page can't do, so serve the folder over HTTP
+# the way the real site does.
+import http.server, socketserver, threading, functools
+def serve(root):
+    quiet = type("Q", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
+    handler = functools.partial(quiet, directory=root)
+    httpd = socketserver.TCPServer(("127.0.0.1", 0), handler)
+    httpd.daemon_threads = True
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, "http://127.0.0.1:%d/" % httpd.server_address[1]
+
 args=[a for a in sys.argv[1:] if a not in ("--verbose","-v")]
 verbose=len(args)!=len(sys.argv)-1
 path=os.path.abspath(args[0] if args else os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","index.html"))
 nth=int(args[1]) if len(args)>1 else 15
+httpd,base=serve(os.path.dirname(path))
 with sync_playwright() as p:
-    b=p.chromium.launch(); pg=b.new_page(); pg.goto("file://"+path)
+    b=p.chromium.launch(); pg=b.new_page(); pg.goto(base+os.path.basename(path))
+    pg.wait_for_function("typeof RESEARCH_INDEX!=='undefined'&&RESEARCH_INDEX!==null",timeout=20000)
     r=pg.evaluate("""(nth)=>{
       const dist=(eff,d)=>{let s=0,n=0;for(const k in eff){if(k==="pay"||k==="pat")continue;s+=Math.abs(eff[k]-(d[k]||0));n++}return n?s/n:9};
       const answer=c=>{state.answers={};const A=state.answers,d=c.d;
@@ -36,6 +49,7 @@ with sync_playwright() as p:
         out.push({n:c.n,gen:!!c.gen,rank,top:scored[0].car.n})}
       return {out,wins:Object.entries(wins).sort((a,b)=>b[1]-a[1]).slice(0,8)}}""",nth)
     b.close()
+httpd.shutdown()
 out=r["out"]
 for g in (False,True):
     rs=[x["rank"] for x in out if x["gen"]==g]

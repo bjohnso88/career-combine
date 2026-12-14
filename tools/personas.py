@@ -4,6 +4,17 @@
 import os, sys, json
 os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/opt/pw-browsers")
 from playwright.sync_api import sync_playwright
+# The app fetches research/*.json, which a file:// page can't do, so serve the folder over HTTP
+# the way the real site does.
+import http.server, socketserver, threading, functools
+def serve(root):
+    quiet = type("Q", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
+    handler = functools.partial(quiet, directory=root)
+    httpd = socketserver.TCPServer(("127.0.0.1", 0), handler)
+    httpd.daemon_threads = True
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, "http://127.0.0.1:%d/" % httpd.server_address[1]
+
 
 # enjoy/ability: 1-5 per RIASEC letter. b5: 1-5 per trait (agree with positively keyed items).
 # sl: slider values. tf/ab: answers. sj/pa: option index. sub: subject picks.
@@ -85,8 +96,10 @@ P = [
 
 def run(path, verbose):
     out=[]
+    httpd,base=serve(os.path.dirname(path))
     with sync_playwright() as p:
-        b=p.chromium.launch(); pg=b.new_page(); pg.goto("file://"+path)
+        b=p.chromium.launch(); pg=b.new_page(); pg.goto(base+os.path.basename(path))
+        pg.wait_for_function("typeof RESEARCH_INDEX!=='undefined'&&RESEARCH_INDEX!==null",timeout=20000)
         for per in P:
             r=pg.evaluate("""(per)=>{state.answers={};const A=state.answers;
               state.profile=Object.assign(blankProfile(),{stage:per.stage||"early",years:per.years,edu:per.edu,field:per.field});
@@ -124,6 +137,7 @@ def run(path, verbose):
             if verbose:
                 for t in r["top"][:3]: print("      why:",t["why"],"| flags:",t["flags"])
         b.close()
+    httpd.shutdown()
     return out
 
 if __name__=="__main__":
