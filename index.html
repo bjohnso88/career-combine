@@ -241,7 +241,7 @@ const ABIL=["Can't do it","Shaky","Can do OK","Comfortable","Easily"];
 
 /* Holland RIASEC work activities, written in the style of the O*NET Interest Profiler */
 const RI=[
- ["ri1","Install systems like wiring, plumbing, or networks","R"],
+ ["ri1","Install systems like wiring, plumbing, or ductwork","R"],
  ["ri2","Figure out why a problem keeps happening when nobody else can","I"],
  ["ri3","Design how something looks (a logo, a page, a space)","A"],
  ["ri4","Teach a group how to do something new","S"],
@@ -259,11 +259,11 @@ const RI=[
  ["ri16","Calm down a frustrated {cust} and solve their problem","S"],
  ["ri17","Lead a team to hit a goal by a deadline","E"],
  ["ri18","Track a project's budget, dates, and tasks","C"],
- ["ri19","Work outdoors or on a job site instead of at a desk","R"],
+ ["ri19","Run tests or experiments in a lab and record what happens","I"],
  ["ri20","Research a complicated topic in depth","I"],
  ["ri21","Come up with a brand, campaign, or creative concept","A"],
  ["ri22","Care for someone who is sick, hurt, or struggling","S"],
- ["ri23","Sell a product or service and earn commission on it","E"],
+ ["ri23","Sell a product or service to a new customer","E"],
  ["ri24","Check documents for errors and rule-breaking","C"],
  ["ri25","Drive or operate heavy machinery","R"],
  ["ri26","Test which of two approaches works better","I"],
@@ -290,10 +290,11 @@ const B5=[
 const lik=(arr,scale)=>arr.map(([id,text,x,k])=>scale==="enjoy"?{t:"lik",id,text,scale,ri:x}:{t:"lik",id,text,scale,b5:x,k});
 
 const VALUES=[
- ["pay","Pay and financial security"],["ach","Achievement — seeing results from my work"],
+ ["pay","Pay — what I earn"],["ach","Achievement — seeing results from my work"],
  ["ind","Independence — doing things my way"],["rec","Recognition — status, title, being known"],
  ["rel","Relationships — a team I like working with"],["sup","Support — a good boss and a stable company"],
- ["var","Variety and adventure — new places, new problems"],["pur","Purpose — helping people or making a difference"]
+ ["var","Variety and adventure — new places, new problems"],["pur","Purpose — helping people or making a difference"],
+ ["bal","Work-life balance — control of my time and schedule"]
 ];
 
 /* What the work is about. Careers carry matching "sub" levels (0–1): generated ones from O*NET
@@ -303,20 +304,23 @@ const SUBJECTS=[["machines","Machines, engines & vehicles"],["electric","Electri
  ["food","Food & cooking"],["animals","Animals"],["nature","Plants, farming & the outdoors"],["science","Science & research"],
  ["health","Patients & health care"],["mind","Helping people through hard times"],["kids","Kids & teens"],["teach","Teaching & training"],
  ["money","Money, numbers & budgets"],["law","Laws, rules & government"],["safety","Safety, security & emergencies"],
- ["art","Art, design & visuals"],["media","Writing, media & storytelling"],["sports","Sports & fitness"]];
+ ["art","Art, design & visuals"],["media","Writing, media & storytelling"],["sports","Sports & fitness"],
+ ["music","Music & performance"],["hosp","Travel & hospitality"]];
 const SUBJ_LABEL=Object.fromEntries(SUBJECTS);
 
-const SCHOOL=["None","A few online courses","A certification (a few months)","A 1–2 year program","A 4-year degree or more"];
+const SCHOOL=["None","A few online courses","A certification (a few months)","A 1–2 year program","A 4-year degree","Graduate degree (master's, law, medical)"];
+/* Yearly pay shown with a rough hourly equivalent, at 2,080 paid hours (40 hrs x 52 weeks). */
+const perHour=v=>"$"+v+"k · about $"+Math.round(v*1000/2080)+"/hr full-time";
 const SLIDERS=[
- {t:"sl",id:"s_minpay",text:"Lowest yearly pay you'd accept for your next job",min:20,max:150,step:5,def:50,lo:"$20k",hi:"$150k",fmt:v=>"$"+v+"k"},
- {t:"sl",id:"s_target",text:"Yearly pay you'd like to be making in 5 years",min:40,max:300,step:10,def:90,lo:"$40k",hi:"$300k+",fmt:v=>"$"+v+"k"},
+ {t:"sl",id:"s_minpay",text:"Lowest yearly pay you'd accept for your next job",min:20,max:150,step:5,def:50,lo:"$20k",hi:"$150k",fmt:perHour},
+ {t:"sl",id:"s_target",text:"Yearly pay you'd like to be making in 5 years",min:40,max:300,step:10,def:90,lo:"$40k",hi:"$300k+",fmt:perHour},
  {t:"sl",id:"s_travel",text:"How much of your week you'd want to travel",min:0,max:80,step:5,def:15,lo:"Never",hi:"80% — on the road most weeks",fmt:v=>v+"%",ev:(v,add)=>add("tr",Math.min(1,v/70),3)},
  {t:"sl",id:"s_coding",text:"How much coding or technical scripting you'd be OK doing long-term",min:0,max:100,step:5,def:20,lo:"None at all",hi:"Coding most days",fmt:v=>v+"%",ev:(v,add)=>add("c",v/100,3)},
  {t:"sl",id:"s_comm",text:"How you'd want to be paid",min:0,max:100,step:5,def:20,lo:"100% fixed pay (salary or hourly)",hi:"Mostly commission, uncapped",fmt:v=>v<10?"All fixed pay":v<40?"Mostly fixed pay":v<70?"Fixed pay + big bonus":"Heavy commission",ev:(v,add)=>add("rp",v/100,3)},
- {t:"sl",id:"s_hours",text:"If it paid noticeably more, how many hours a week would you regularly work?",min:30,max:65,step:1,def:45,lo:"30",hi:"65",fmt:v=>v+" hrs",ev:(v,add)=>add("h",Math.max(0,(v-38)/27),3)},
+ {t:"sl",id:"s_hours",text:"If it paid noticeably more, how many hours a week would you regularly work?",min:20,max:65,step:1,def:45,lo:"20",hi:"65",fmt:v=>v+" hrs",ev:(v,add)=>add("h",Math.max(0,(v-38)/27),3)},
  {t:"sl",id:"s_onsite",text:"Where you'd want to work",min:0,max:100,step:5,def:40,lo:"Fully remote",hi:"Out in the field / on-site",fmt:v=>v<20?"Remote":v<45?"Hybrid":v<75?"Mostly in person":"In the field",ev:(v,add)=>add("o",v/100,2.5)},
  {t:"sl",id:"s_people",text:"How much of your day you'd want to spend with people",min:0,max:100,step:5,def:50,lo:"Heads-down alone",hi:"With people all day",fmt:v=>v+"%",ev:(v,add)=>{add("cu",v/100,2.5);add("pr",v/100,.6)}},
- {t:"sl",id:"s_school",text:"How much more school or training you'd do for the right career",min:0,max:4,step:1,def:1,lo:"None",hi:"4-year degree or more",fmt:v=>SCHOOL[v],ev:(v,add)=>add("pat",v/4,2)}
+ {t:"sl",id:"s_school",text:"How much more school or training you'd do for the right career",min:0,max:5,step:1,def:1,lo:"None",hi:"Graduate degree",fmt:v=>SCHOOL[v],ev:(v,add)=>add("pat",v/5,2)}
 ];
 
 const TF=[
@@ -328,26 +332,26 @@ const TF=[
  ["tf8","Writing long documents drains me.",{w:.1},{w:.8}],
  ["tf9","Pressure and deadlines help me focus.",{p:.9},{p:.3}],
  ["tf12","I like explaining complicated things in plain English.",{cu:.9,pr:.7},{cu:.4}],
- ["tf13","I get bored once I've mastered something.",{v:.9},{v:.35}],
  ["tf14","I'd study nights and weekends for a certification that raises my pay.",{pay:.9,pat:.7},{pay:.5,pat:.3}],
  ["tf15","I'd be happy working with numbers and spreadsheets most of the day.",{da:1},{da:.2}],
  ["tf16","I want my work to directly help people.",{pu:1,cu:.7},{pu:.35}],
- ["tf17","Physical work (on my feet, lifting, outdoors) beats sitting all day.",{th:.9,o:.9},{th:.2,o:.3}]
+ ["tf17","Physical work (on my feet, lifting, outdoors) beats sitting all day.",{th:.9,o:.9},{th:.2,o:.3}],
+ ["tf18","I'm fine working nights or weekends regularly.",{h:.8},{h:.25}]
 ].map(([id,text,T,F])=>({t:"tf",id,text,T,F}));
 
 const AB=[
- ["ab1","Build the solution","Sell the solution",{th:.6,da:.6,s:.1},{s:.9,cu:.8}],
+ ["ab1","Build the solution","Sell the solution",{da:.6,s:.1},{s:.9,cu:.8}],
  ["ab2","Be the go-to expert on one thing","Know a little about everything",{v:.2},{v:.9}],
- ["ab3","More money doing work that bores you","Less money doing work you love",{pay:1},{pay:.3,pu:.6}],
+ ["ab3","$85k doing work that's just OK","$60k doing work you love",{pay:1},{pay:.3,pu:.6}],
  ["ab5","A few long-term {clients} you know well","Lots of short projects with new people",{v:.3,cu:.8},{v:.9}],
- ["ab7","Big, stable company","Fast-moving startup",{rp:.2,p:.4},{rp:.7,p:.8,en:.6}],
- ["ab11","Bonus tied to the team's results","Bonus tied to your own results",{rp:.3},{rp:.8,s:.7}]
+ ["ab7","Big, stable company","Fast-moving startup",{p:.4},{p:.8,en:.6}],
+ ["ab11","Bonus tied to the team's results","Bonus tied to your own results",{rp:.3},{rp:.8}]
 ].map(([id,a,b,A,B])=>({t:"ab",id,a,b,A,B}));
 
 /* Scenarios use {tokens} that are filled in for the person's field (see FIELDS). Answer options keep the same scoring in every field. */
 const SJT=[
  {id:"sj1",text:"{brk}. What do you do?",opts:[
-  ["Try to fix it myself right away",{th:.9,o:.8,p:.7}],
+  ["Try to fix it myself right away",{p:.7,au:.5}],
   ["Keep everyone calm and updated while it gets fixed",{cu:.8,pr:.6}],
   ["Find a workaround now, figure out the cause later",{da:.6,c:.4,p:.6}],
   ["Get through it, then pitch my {boss} on a way to stop it from happening again",{en:.6,s:.6,l:.6}]]},
@@ -360,27 +364,27 @@ const SJT=[
   ["Call them right away and hear them out",{cu:1,p:.6}],
   ["Dig into the details to see what actually went wrong",{da:.9,c:.3}],
   ["Pull the team together, make a plan, and own the timeline",{l:.9}],
-  ["Fix it, then suggest a bigger change that prevents it for good",{s:.9,rp:.5}]]},
+  ["Fix it, then suggest a bigger change that prevents it for good",{en:.6,au:.5}]]},
  {id:"sj4",text:"You get a free afternoon at work with nothing urgent. You'd most likely…",opts:[
   ["Learn a new technical skill or tool",{c:.7,da:.7}],
   ["Study for a certification",{pay:.8,pat:.8}],
   ["Reach out to people who have jobs I want",{cu:.7,s:.6,en:.4}],
   ["Work on my side project or business",{en:1,au:.8}]]},
  {id:"sj5",text:"{grow}. Which part do you want?",opts:[
-  ["Crunch the numbers on what to charge or where to invest",{da:1,c:.4}],
-  ["Reach out to potential {clients} directly",{s:1,rp:.6,cu:.8}],
+  ["Work out the numbers: what it costs and where the money should go",{da:1,c:.4}],
+  ["Go out and talk to {aud} directly",{s:1,rp:.6,cu:.8}],
   ["Create the campaign that gets people's attention",{w:.7,pr:.6,v:.7}],
   ["Redesign how the work gets done so it scales",{l:.6,da:.5,th:.3}]]},
  {id:"sj6",text:"{crunch}. You…",opts:[
-  ["Push harder: make the calls and chase people down",{s:.9,p:.9,rp:.8}],
+  ["Push harder: chase people down and keep at it",{p:.9,h:.6}],
   ["Analyze where things are stalling",{da:.9}],
   ["Rally the team and divide up the work",{l:1}],
   ["Stay calm and stick to the process",{p:.3,v:.3}]]},
  {id:"sj8",text:"Four offers land on the same day. Which do you take?",opts:[
-  ["$70k salary, fully remote, normal hours",{o:0,tr:0,rp:.1,pay:.6}],
-  ["$55k base + $45k commission target",{rp:1,s:.8,pay:.9}],
-  ["$80k salary, 60% travel",{tr:1,o:.9,pay:1}],
-  ["$55k doing work that feels truly meaningful",{pu:1,pay:.2}]]},
+  ["{off_hi} salary, fully remote, normal hours",{o:0,tr:0,rp:.1,pay:.6}],
+  ["{off_mid} base + {off_comm} commission target",{rp:1,s:.8,pay:.9}],
+  ["{off_top} salary, 60% travel",{tr:1,o:.9,pay:1}],
+  ["{off_mid} doing work that feels truly meaningful",{pu:1,pay:.2}]]},
  {id:"sj9",text:"In a meeting, {clash} strongly disagree. You…",opts:[
   ["Help each side understand the other",{cu:.8,pr:.7}],
   ["Pull the facts that settle it",{da:1}],
@@ -405,33 +409,42 @@ const SJT=[
 
 /* Field wording for scenarios. Picked from the resume + job title, or chosen on the Check-in page. */
 const FIELDS={
- general:{label:"General / not sure",cust:"customer",brk:"Something breaks five minutes before an important meeting (a projector, a file, a machine)",boss:"boss",init:"a big new initiative",vend:"vendors",client:"A client",deliv:"work your team just delivered",grow:"Your organization needs to grow",clients:"customers",crunch:"It's the last week of the quarter and your team is behind its goal",event:"launch or event",clash:"two teams",pres:"Mid-presentation",mess:"a messy spreadsheet with 2,000 rows"},
- office:{label:"Office, admin & operations",cust:"coworker",brk:"The shared drive and printer go down right before a big meeting",boss:"manager",init:"a new scheduling or records system",vend:"office vendors",client:"Another department",deliv:"a project your team just wrapped up",grow:"Your company needs to grow",clients:"customers",crunch:"Month-end is two days away and your team is behind",event:"company event",clash:"two departments",pres:"Mid-meeting",mess:"a messy spreadsheet with 2,000 rows"},
- legal:{label:"Legal",cust:"client",brk:"The e-filing system crashes an hour before a court deadline",boss:"supervising attorney",init:"a new case-management system",vend:"legal software vendors",client:"A client",deliv:"how their case is being handled",grow:"Your firm wants to bring in more clients",clients:"clients",crunch:"A big filing deadline is days away and your team is behind",event:"trial date or major filing",clash:"two attorneys",pres:"Mid-meeting with a client",mess:"a disorganized set of 2,000 case documents"},
- healthcare:{label:"Healthcare",cust:"patient",brk:"A piece of equipment acts up right before a patient's appointment",boss:"manager",init:"a new charting or scheduling process",vend:"medical suppliers",client:"A patient's family",deliv:"the care their loved one received",grow:"Your clinic wants to serve more patients",clients:"patients",crunch:"Your unit is short-staffed and falling behind this week",event:"system go-live or inspection",clash:"a doctor and a nurse",pres:"Mid-briefing",mess:"a backlog of 2,000 messy patient records"},
- education:{label:"Education & coaching",cust:"parent",brk:"The classroom projector dies five minutes before class",boss:"principal",init:"a new curriculum or classroom tool",vend:"curriculum vendors",client:"A parent",deliv:"how their kid's year is going",grow:"Your school wants more families to enroll",clients:"families",crunch:"Testing is a week away and your class is behind",event:"school event",clash:"two teachers",pres:"Mid-lesson",mess:"a messy gradebook with 2,000 entries"},
- tech:{label:"Tech & IT",cust:"user",brk:"A system goes down five minutes before a big client demo",boss:"manager",init:"a new software system",vend:"software vendors",client:"A client",deliv:"a feature your team just shipped",grow:"Your company needs to grow",clients:"customers",crunch:"It's the last week of the sprint and your team is behind",event:"software launch",clash:"the engineers and the sales team",pres:"Mid-demo",mess:"a messy database export with 2,000 rows"},
- trades:{label:"Skilled trades & field work",cust:"homeowner",brk:"A key tool or machine fails at the start of a job",boss:"foreman",init:"a new safety program",vend:"suppliers",client:"A homeowner",deliv:"a job your crew just finished",grow:"Your company wants more jobs on the books",clients:"customers",crunch:"The job is due Friday and your crew is behind",event:"job or inspection",clash:"two crew leads",pres:"Mid-walkthrough with a customer",mess:"a disorganized parts inventory with 2,000 items"},
- finance:{label:"Finance & accounting",cust:"client",brk:"A key report breaks the morning numbers are due to leadership",boss:"manager",init:"a new accounting system",vend:"software vendors",client:"A client",deliv:"a report your team just delivered",grow:"Your firm wants to grow",clients:"clients",crunch:"Month-end close is two days away and your team is behind",event:"audit or quarter close",clash:"two departments",pres:"Mid-presentation",mess:"a messy ledger with 2,000 transactions"},
- creative:{label:"Creative, media & marketing",cust:"client",brk:"Your editing software crashes the morning a project is due",boss:"creative director",init:"a new brand or content plan",vend:"freelancers and agencies",client:"A client",deliv:"a design your team just delivered",grow:"Your agency wants more clients",clients:"clients",crunch:"A campaign launches Monday and your team is behind",event:"campaign launch",clash:"the creative team and the client",pres:"Mid-pitch",mess:"a messy folder of 2,000 unlabeled files"},
- service:{label:"Retail, food & hospitality",cust:"customer",brk:"The point-of-sale system goes down in the middle of a rush",boss:"manager",init:"a new ordering or rewards system",vend:"suppliers",client:"A customer",deliv:"their order or visit",grow:"Your business wants more customers",clients:"customers",crunch:"It's the last week of the month and your store is behind its sales goal",event:"grand opening or big event",clash:"two shift leads",pres:"Mid-meeting with your team",mess:"a messy inventory sheet with 2,000 items"},
- science:{label:"Science & research",cust:"colleague",brk:"An instrument fails halfway through an experiment",boss:"lab lead",init:"a new lab protocol",vend:"lab suppliers",client:"A partner team",deliv:"results your lab just shared",grow:"Your lab needs more funding",clients:"funders and partners",crunch:"A grant deadline is days away and your team is behind",event:"experiment or submission",clash:"two researchers",pres:"Mid-presentation",mess:"a messy dataset with 2,000 rows"},
- consulting:{label:"Consulting & strategy",cust:"client",brk:"Your laptop dies an hour before a client presentation",boss:"engagement manager",init:"a new client engagement",vend:"subcontractors and software vendors",client:"A client",deliv:"the recommendations your team just delivered",grow:"Your firm wants to win more clients",clients:"clients",crunch:"The final client presentation is two days away and your team is behind",event:"client presentation",clash:"the client's team and yours",pres:"Mid-presentation",mess:"a messy client spreadsheet with 2,000 rows"},
- gov:{label:"Government, public policy & public affairs",cust:"constituent",brk:"The livestream fails five minutes before a public hearing",boss:"director",init:"a new public program",vend:"contractors",client:"A community group",deliv:"a program your office just rolled out",grow:"Your organization needs to build support for a new policy",clients:"constituents",crunch:"A bill deadline is days away and your team is behind",event:"hearing or vote",clash:"two agencies",pres:"Mid-testimony",mess:"a messy spreadsheet of 2,000 public comments"},
- exec:{label:"Business owner, executive & leadership",cust:"customer",brk:"Your payment system goes down on your busiest day",boss:"business partner",init:"a new product line",vend:"suppliers",client:"A key customer",deliv:"the last big order you delivered",grow:"Your company needs to grow",clients:"customers",crunch:"Payroll is due Friday and cash is tight",event:"launch or big sale",clash:"two of your managers",pres:"Mid-pitch to investors",mess:"a messy spreadsheet of 2,000 transactions"},
- nonprofit:{label:"Nonprofit & social impact",cust:"client",brk:"The donor database crashes the morning of a big fundraiser",boss:"executive director",init:"a new community program",vend:"vendors and partners",client:"A community partner",deliv:"a program your team just ran",grow:"Your nonprofit needs more funding",clients:"the people you serve",crunch:"A grant deadline is days away and your team is behind",event:"fundraiser or event",clash:"two program teams",pres:"Mid-presentation to the board",mess:"a messy spreadsheet of 2,000 donors"},
- sales:{label:"Sales & business development",cust:"customer",brk:"Your CRM goes down an hour before a big demo",boss:"sales manager",init:"a new sales playbook",vend:"software vendors",client:"A big prospect",deliv:"a deal you just closed",grow:"Your team needs to hit a bigger number",clients:"customers",crunch:"It's the last week of the quarter and your team is behind quota",event:"product launch or trade show",clash:"sales and the product team",pres:"Mid-demo",mess:"a messy CRM with 2,000 contacts"},
- manufacturing:{label:"Manufacturing, logistics & supply chain",cust:"customer",brk:"A key machine goes down at the start of a shift",boss:"plant manager",init:"a new inventory system",vend:"suppliers and carriers",client:"A big customer",deliv:"the last shipment your team sent out",grow:"Your plant needs to ship more",clients:"customers",crunch:"A big order ships Friday and your line is behind",event:"shipment or audit",clash:"production and shipping",pres:"Mid-meeting with the plant manager",mess:"a messy inventory spreadsheet with 2,000 parts"},
- publicsafety:{label:"Public safety, military & emergency services",cust:"member of the public",brk:"The radio system goes down at the start of a shift",boss:"sergeant",init:"a new dispatch or reporting system",vend:"equipment suppliers",client:"A community member",deliv:"how a call was handled",grow:"Your department needs more recruits",clients:"the public",crunch:"Your unit is short-staffed for a big event this weekend",event:"major event or emergency",clash:"two units",pres:"Mid-briefing",mess:"a messy spreadsheet of 2,000 incident reports"},
- sports:{label:"Sports, fitness & entertainment",cust:"fan",brk:"The ticket scanners go down an hour before doors open",boss:"general manager",init:"a new fan-engagement program",vend:"vendors and sponsors",client:"A sponsor",deliv:"the last event your team ran",grow:"Your team needs to sell more tickets",clients:"fans",crunch:"Opening night is days away and your team is behind",event:"game or show",clash:"the business side and the coaching staff",pres:"Mid-presentation to a sponsor",mess:"a messy spreadsheet of 2,000 season-ticket holders"},
- realestate:{label:"Real estate & property",cust:"client",brk:"The listing site goes down the morning of a big open house",boss:"broker",init:"a new property-management system",vend:"contractors",client:"A buyer",deliv:"a deal you just closed",grow:"Your brokerage wants more listings",clients:"clients",crunch:"Three closings are set for Friday and the paperwork is behind",event:"closing or open house",clash:"the buyer and the seller",pres:"Mid-showing",mess:"a messy spreadsheet of 2,000 leads"},
+ general:{label:"General / not sure",cust:"customer",brk:"Something breaks five minutes before an important meeting (a projector, a file, a machine)",boss:"boss",init:"a big new initiative",vend:"vendors",client:"A client",deliv:"work your team just delivered",grow:"Your organization needs to grow",clients:"customers",aud:"new customers",crunch:"It's the last week of the quarter and your team is behind its goal",clash:"two teams",pres:"Mid-presentation",mess:"a messy spreadsheet with 2,000 rows"},
+ office:{label:"Office, admin & operations",cust:"coworker",brk:"The shared drive and printer go down right before a big meeting",boss:"manager",init:"a new scheduling or records system",vend:"office vendors",client:"Another department",deliv:"a project your team just wrapped up",grow:"Your company needs to grow",clients:"customers",aud:"new customers",crunch:"Month-end is two days away and your team is behind",clash:"two departments",pres:"Mid-meeting",mess:"a messy spreadsheet with 2,000 rows"},
+ legal:{label:"Legal",cust:"client",brk:"The e-filing system crashes an hour before a court deadline",boss:"supervising attorney",init:"a new case-management system",vend:"legal software vendors",client:"A client",deliv:"how their case is being handled",grow:"Your firm wants to bring in more clients",clients:"clients",aud:"new clients",crunch:"A big filing deadline is days away and your team is behind",clash:"two attorneys",pres:"Mid-meeting with a client",mess:"a disorganized set of 2,000 case documents"},
+ healthcare:{label:"Healthcare",cust:"patient",brk:"A piece of equipment acts up right before a patient's appointment",boss:"manager",init:"a new charting or scheduling process",vend:"medical suppliers",client:"A patient's family",deliv:"the care their loved one received",grow:"Your clinic wants to serve more patients",clients:"patients",aud:"new patients",crunch:"Your unit is short-staffed and falling behind this week",clash:"a doctor and a nurse",pres:"Mid-briefing",mess:"a backlog of 2,000 messy patient records"},
+ education:{label:"Education & coaching",cust:"parent",brk:"The classroom projector dies five minutes before class",boss:"principal",init:"a new curriculum or classroom tool",vend:"curriculum vendors",client:"A parent",deliv:"how their kid's year is going",grow:"Your school wants more families to enroll",clients:"families",aud:"new families",crunch:"Testing is a week away and your class is behind",clash:"two teachers",pres:"Mid-lesson",mess:"a messy gradebook with 2,000 entries"},
+ tech:{label:"Tech & IT",cust:"user",brk:"A system goes down five minutes before a big client demo",boss:"manager",init:"a new software system",vend:"software vendors",client:"A client",deliv:"a feature your team just shipped",grow:"Your company needs to grow",clients:"customers",aud:"new customers",crunch:"It's the last week of the sprint and your team is behind",clash:"the engineers and the sales team",pres:"Mid-demo",mess:"a messy database export with 2,000 rows"},
+ trades:{label:"Skilled trades & field work",cust:"homeowner",brk:"A key tool or machine fails at the start of a job",boss:"foreman",init:"a new safety program",vend:"suppliers",client:"A homeowner",deliv:"a job your crew just finished",grow:"Your company wants more jobs on the books",clients:"customers",aud:"new customers",crunch:"The job is due Friday and your crew is behind",clash:"two crew leads",pres:"Mid-walkthrough with a customer",mess:"a disorganized parts inventory with 2,000 items"},
+ finance:{label:"Finance & accounting",cust:"client",brk:"A key report breaks the morning numbers are due to leadership",boss:"manager",init:"a new accounting system",vend:"software vendors",client:"A client",deliv:"a report your team just delivered",grow:"Your firm wants to grow",clients:"clients",aud:"new clients",crunch:"Month-end close is two days away and your team is behind",clash:"two departments",pres:"Mid-presentation",mess:"a messy ledger with 2,000 transactions"},
+ creative:{label:"Creative, media & marketing",cust:"client",brk:"Your editing software crashes the morning a project is due",boss:"creative director",init:"a new brand or content plan",vend:"freelancers and agencies",client:"A client",deliv:"a design your team just delivered",grow:"Your agency wants more clients",clients:"clients",aud:"new clients",crunch:"A campaign launches Monday and your team is behind",clash:"the creative team and the client",pres:"Mid-pitch",mess:"a messy folder of 2,000 unlabeled files"},
+ service:{label:"Retail, food & hospitality",cust:"customer",brk:"The point-of-sale system goes down in the middle of a rush",boss:"manager",init:"a new ordering or rewards system",vend:"suppliers",client:"A customer",deliv:"their order or visit",grow:"Your business wants more customers",clients:"customers",aud:"new customers",crunch:"It's the last week of the month and your store is behind its sales goal",clash:"two shift leads",pres:"Mid-meeting with your team",mess:"a messy inventory sheet with 2,000 items"},
+ science:{label:"Science & research",cust:"colleague",brk:"An instrument fails halfway through an experiment",boss:"lab lead",init:"a new lab protocol",vend:"lab suppliers",client:"A partner team",deliv:"results your lab just shared",grow:"Your lab needs more funding",clients:"funders and partners",aud:"funders and partners",crunch:"A grant deadline is days away and your team is behind",clash:"two researchers",pres:"Mid-presentation",mess:"a messy dataset with 2,000 rows"},
+ consulting:{label:"Consulting & strategy",cust:"client",brk:"Your laptop dies an hour before a client presentation",boss:"engagement manager",init:"a new client engagement",vend:"subcontractors and software vendors",client:"A client",deliv:"the recommendations your team just delivered",grow:"Your firm wants to win more clients",clients:"clients",aud:"new clients",crunch:"The final client presentation is two days away and your team is behind",clash:"the client's team and yours",pres:"Mid-presentation",mess:"a messy client spreadsheet with 2,000 rows"},
+ gov:{label:"Government, public policy & public affairs",cust:"constituent",brk:"The livestream fails five minutes before a public hearing",boss:"director",init:"a new public program",vend:"contractors",client:"A community group",deliv:"a program your office just rolled out",grow:"Your organization needs to build support for a new policy",clients:"constituents",aud:"the people it would serve",crunch:"A bill deadline is days away and your team is behind",clash:"two agencies",pres:"Mid-testimony",mess:"a messy spreadsheet of 2,000 public comments"},
+ exec:{label:"Business owner, executive & leadership",cust:"customer",brk:"Your payment system goes down on your busiest day",boss:"business partner",init:"a new product line",vend:"suppliers",client:"A key customer",deliv:"the last big order you delivered",grow:"Your company needs to grow",clients:"customers",aud:"new customers",crunch:"Payroll is due Friday and cash is tight",clash:"two of your managers",pres:"Mid-pitch to investors",mess:"a messy spreadsheet of 2,000 transactions"},
+ nonprofit:{label:"Nonprofit & social impact",cust:"client",brk:"The donor database crashes the morning of a big fundraiser",boss:"executive director",init:"a new community program",vend:"vendors and partners",client:"A community partner",deliv:"a program your team just ran",grow:"Your nonprofit needs more funding",clients:"the people you serve",aud:"new donors and partners",crunch:"A grant deadline is days away and your team is behind",clash:"two program teams",pres:"Mid-presentation to the board",mess:"a messy spreadsheet of 2,000 donors"},
+ sales:{label:"Sales & business development",cust:"customer",brk:"Your CRM goes down an hour before a big demo",boss:"sales manager",init:"a new sales playbook",vend:"software vendors",client:"A big customer",deliv:"a deal you just closed",grow:"Your team needs to hit a bigger number",clients:"customers",aud:"new customers",crunch:"It's the last week of the quarter and your team is behind quota",clash:"sales and the product team",pres:"Mid-demo",mess:"a messy CRM with 2,000 contacts"},
+ manufacturing:{label:"Manufacturing, logistics & supply chain",cust:"customer",brk:"A key machine goes down at the start of a shift",boss:"plant manager",init:"a new inventory system",vend:"suppliers and carriers",client:"A big customer",deliv:"the last shipment your team sent out",grow:"Your plant needs to ship more",clients:"customers",aud:"new customers",crunch:"A big order ships Friday and your line is behind",clash:"production and shipping",pres:"Mid-meeting with the plant manager",mess:"a messy inventory spreadsheet with 2,000 parts"},
+ publicsafety:{label:"Public safety, military & emergency services",cust:"member of the public",brk:"The radio system goes down at the start of a shift",boss:"sergeant",init:"a new dispatch or reporting system",vend:"equipment suppliers",client:"A community member",deliv:"how a call was handled",grow:"Your department needs more recruits",clients:"the public",aud:"people in the community",crunch:"Your unit is short-staffed for a big event this weekend",clash:"two units",pres:"Mid-briefing",mess:"a messy spreadsheet of 2,000 incident reports"},
+ sports:{label:"Sports, fitness & entertainment",cust:"fan",brk:"The ticket scanners go down an hour before doors open",boss:"general manager",init:"a new fan-engagement program",vend:"vendors and sponsors",client:"A sponsor",deliv:"the last event your team ran",grow:"Your team needs to sell more tickets",clients:"fans",aud:"new fans and sponsors",crunch:"Opening night is days away and your team is behind",clash:"the business side and the coaching staff",pres:"Mid-presentation to a sponsor",mess:"a messy spreadsheet of 2,000 season-ticket holders"},
+ realestate:{label:"Real estate & property",cust:"client",brk:"The listing site goes down the morning of a big open house",boss:"broker",init:"a new property-management system",vend:"contractors",client:"A buyer",deliv:"a deal you just closed",grow:"Your brokerage wants more listings",clients:"clients",aud:"new clients",crunch:"Three closings are set for Friday and the paperwork is behind",clash:"the buyer and the seller",pres:"Mid-showing",mess:"a messy spreadsheet of 2,000 leads"},
  other:{label:"Something else (type it in)"}
 };
 // Order in the "Your field" picker. "Something else" uses the general wording plus whatever the person types.
 const FIELD_ORDER=["general","office","exec","consulting","creative","education","finance","gov","healthcare","legal","manufacturing","nonprofit","publicsafety","realestate","service","sales","science","sports","tech","trades","other"];
 function curField(){const f=state.profile.field;return f&&FIELDS[f]?f:"general"}
 function fieldLabel(){const pr=state.profile;return curField()==="other"&&(pr.fieldOther||"").trim()?pr.fieldOther.trim():FIELDS[curField()].label}
-function T(s){const F=FIELDS[curField()]||FIELDS.general;return String(s).replace(/\{(\w+)\}/g,(m,k)=>F[k]??FIELDS.general[k]??m)}
+/* Offer amounts in the sj8 scenario scale to the person's own pay floor (s_minpay) once it's
+   set, so the choice is a real trade-off for them. Unset, the slider default gives the same
+   numbers the question has always used. Multiples of $5k, never below $20k. */
+function payTokens(){
+  const raw=Number(state.answers.s_minpay);
+  const base=Number.isFinite(raw)&&raw>0?raw:SLIDERS[0].def;
+  const at=f=>"$"+Math.max(20,Math.round(base*f/5)*5)+"k";
+  return {off_hi:at(1.4),off_mid:at(1.1),off_comm:at(.9),off_top:at(1.6)};
+}
+function T(s){const F=FIELDS[curField()]||FIELDS.general,P=payTokens();return String(s).replace(/\{(\w+)\}/g,(m,k)=>P[k]??F[k]??FIELDS.general[k]??m)}
 
 /* ============================================================
    FIELD QUESTIONS — shown only for the person's field.
@@ -498,7 +511,8 @@ const FIELDQ={
    ["hc4","When a patient dies or gets terrible news, you…",[
      ["Feel it, but stay steady and keep caring for others",{p:.8,pu:.8},{acute:1,bed:1},{}],
      ["Carry it home with you for a while",{},{adm:.5,hit:.5,comm:.5,spec:.3},{}],
-     ["Want to be the one helping them and their family cope",{pu:1,cu:1},{ment:1.5,bed:.5},{counsel:.03}]]],
+     ["Want to be the one helping them and their family cope",{pu:1,cu:1},{ment:1.5,bed:.5},{counsel:.03}],
+     ["I'd rather not be around that",{},{adm:1.5,hit:1.5,bed:-1,acute:-1},{nurse:-.06,fire:-.06,hadmin:.03}]]],
    ["hc5","What part of healthcare pulls you in most?",[
      ["Hands-on patient care",{cu:.9,th:.7},{bed:1.5,spec:1},{}],
      ["The technology and machines (imaging, monitors, lab)",{th:.8,da:.5},{spec:1.5,hit:.5},{allied:.03}],
@@ -554,7 +568,8 @@ const FIELDQ={
    ["tc1","Which part of fixing tech problems do you like best?",[
      ["Getting hands-on and fixing it",{th:.6,c:.5},{sup:1,cloud:1,sec:.5},{}],
      ["Finding the root cause so it doesn't come back",{da:.8},{sec:1,data:.5,cloud:.5},{}],
-     ["Walking the person through it",{cu:.9,pr:.6},{biz:1,sales:1,sup:.5},{}]]],
+     ["Walking the person through it",{cu:.9,pr:.6},{biz:1,sales:1,sup:.5},{}],
+     ["Honestly, I'd rather build something new than fix what's broken",{c:.8,en:.4},{dev:1.5,cloud:.5},{swe:.03}]]],
    ["tc2","How do you feel about coding every day?",[
      ["Love it",{c:1},{dev:2,cloud:1,data:.5},{swe:.04}],
      ["Some scripting is fine",{c:.5},{cloud:1,data:1,sec:1},{}],
@@ -584,8 +599,8 @@ const FIELDQ={
      ["Pipes and water systems",{},{plumb:2},{}],["Engines, vehicles, and machinery",{},{mech:2},{}],["Building and framing",{},{build:2},{}]]],
    ["tr2","Working outside in extreme heat or cold…",[
      ["No problem",{o:1},{build:1,elec:.5,plumb:.5},{trades:.02}],
-     ["I'd rather be indoors most of the time",{o:.5},{mech:1,hvac:.5},{}],
-     ["I'd want to be off the tools and in the office eventually",{l:.6},{lead:1.5},{proj:.02,ops:.02}]]],
+     ["Fine some of the time",{o:.6},{elec:.5,plumb:.5,mech:.5},{}],
+     ["I'd rather be indoors most of the time",{o:.35},{mech:1,hvac:1},{}]]],
    ["tr3","Five years from now, you'd rather…",[
      ["Be a master of my craft",{au:.7},{elec:.5,hvac:.5,plumb:.5,mech:.5},{trades:.03}],
      ["Run crews and bid jobs",{l:1},{lead:2},{proj:.03,ops:.03}],
@@ -593,7 +608,11 @@ const FIELDQ={
    ["tr4","A paid apprenticeship can take 4–5 years. That feels…",[
      ["Worth it",{pat:.9},{elec:1,plumb:1,hvac:.5},{trades:.03}],
      ["Long, but doable",{pat:.6},{hvac:.5,mech:.5},{}],
-     ["Too long — I want something faster",{pat:.2},{mech:1,build:.5},{trades:-.02}]]]]},
+     ["Too long — I want something faster",{pat:.2},{mech:1,build:.5},{trades:-.02}]]],
+   ["tr5","Which part of a job would you rather own?",[
+     ["The work itself — doing it right with my hands",{th:.9,au:.6},{elec:.5,hvac:.5,plumb:.5,mech:.5,build:.5},{trades:.02}],
+     ["The schedule, the crew and the inspections",{l:1,da:.4},{lead:2},{proj:.03,ops:.02}],
+     ["The bids, the customers and the books",{s:.7,en:.8},{own:2},{entre:.03}]]]]},
  finance:{name:"finance",dirs:{
    acct:["Accounting & tax","Making the books balance and filing taxes right.","Staff Accountant, Tax Associate, Controller"],
    audit:["Audit & risk","Catching mistakes, fraud, and risk.","Audit Associate, Internal Auditor, Risk Analyst"],
@@ -814,7 +833,8 @@ const FIELDQ={
      ["Raising money and building donor relationships",{s:.8,cu:.7},{fund:2},{b131131:.04}],
      ["Telling the story",{w:.8,pr:.5},{comms:2},{writer:.03,mkt:.02}],
      ["Keeping the books and operations in order",{da:.8},{ops:2},{acct:.02,ops:.02}],
-     ["Pushing for policy change",{pr:.6,w:.6},{advocacy:2},{policy:.04}]]],
+     ["Pushing for policy change",{pr:.6,w:.6},{advocacy:2},{policy:.04}],
+     ["Running the whole organization",{l:1,pu:.6,pr:.6},{lead:2},{ops:.02,entre:.02}]]],
    ["np2","Nonprofit pay vs. a bigger paycheck elsewhere…",[
      ["Mission comes first. I'll stay in nonprofits",{pu:1},{program:.5,direct:.5,lead:.5},{}],
      ["I'd move to a company that still does good (social impact, healthcare)",{pay:.6,pu:.7},{comms:.5,ops:.5,fund:.5},{}],
@@ -826,7 +846,13 @@ const FIELDQ={
    ["np4","Emotionally heavy work (crisis, poverty, trauma)…",[
      ["It's why I do this",{pu:1,p:.6},{direct:2,advocacy:.5},{counsel:.03}],
      ["Some is fine, with good boundaries",{pu:.6},{program:1},{}],
-     ["I'd rather support it from behind the scenes",{pu:.4},{ops:1,comms:1,fund:.5},{counsel:-.03}]]]]},
+     ["I'd rather support it from behind the scenes",{pu:.4},{ops:1,comms:1,fund:.5},{counsel:-.03}]]],
+   ["np5","Five years from now, you'd rather be…",[
+     ["Running the organization, board and budget included",{l:1,au:.7},{lead:2},{entre:.02}],
+     ["Leading one program really well",{l:.6},{program:1.5,direct:.5},{proj:.02}],
+     ["Deep in the work with the people we serve",{cu:1,pu:1},{direct:1.5},{counsel:.02}],
+     ["Out front pushing for policy change",{pr:.8,w:.7},{advocacy:2},{policy:.03}],
+     ["Behind the scenes keeping it all running",{da:.7},{ops:1.5,comms:.5,fund:.5},{}]]]]},
  sales:{name:"sales",dirs:{
    ae:["Closing deals (account executive)","Owning the pipeline and the number.","Account Executive, Senior Account Executive, Enterprise AE"],
    se:["Technical sales","Showing how the product works and handling tricky questions.","Sales Engineer, Solutions Consultant, Pre-Sales Engineer"],
@@ -924,7 +950,8 @@ const FIELDQ={
      ["The stats and data",{da:1},{analytics:2},{data:.04}],
      ["Creating content and telling the story",{w:.6,pr:.5},{content:2},{media:.03,mkt:.02}],
      ["Coaching and training people",{pr:.7,pu:.6,th:.6},{coach:2},{b272022:.04}],
-     ["Keeping athletes healthy",{pu:.9,th:.6},{health:2},{allied:.03}]]],
+     ["Keeping athletes healthy",{pu:.9,th:.6},{health:2},{allied:.03}],
+     ["Representing athletes or performers and managing their careers",{s:.8,cu:.9,au:.5},{talent:2},{sportsbiz:.03,sales:.02}]]],
    ["sp2","Nights, weekends, and the whole season on the calendar…",[
      ["Worth it to work in this world",{h:.9},{ops:1,coach:1,content:.5},{sportsbiz:.02}],
      ["I'd like a normal schedule most of the time",{h:.3},{analytics:1,tix:.5,talent:.5},{}]]],
@@ -935,7 +962,11 @@ const FIELDQ={
    ["sp4","More school (sports management, kinesiology, physical therapy)?",[
      ["Yes, if it's the path",{pat:.9},{health:1.5,coach:.5},{allied:.02}],
      ["A certification at most",{pat:.5},{coach:1},{}],
-     ["No more school",{pat:.2},{tix:1,ops:1,content:.5},{}]]]]},
+     ["No more school",{pat:.2},{tix:1,ops:1,content:.5},{}]]],
+   ["sp5","Who would you rather have in the room with you all day?",[
+     ["The athletes and performers themselves",{cu:.9,pu:.5},{talent:1.5,coach:1,health:.5},{}],
+     ["Fans and sponsors",{s:.8,cu:.8},{tix:1.5,content:.5},{sportsbiz:.02}],
+     ["A small staff and a screen",{da:.8,cu:.2},{analytics:1.5,ops:.5},{data:.02}]]]]},
  realestate:{name:"real estate",dirs:{
    agent:["Residential sales","Helping people buy and sell homes.","Real Estate Agent, Buyer's Agent, Team Lead"],
    cre:["Commercial real estate","Office, retail, and industrial deals.","Commercial Broker, Leasing Agent, Investment Sales Associate"],
@@ -978,11 +1009,14 @@ function fieldDirs(){
 /* Career-path questions: where you are and what's in the way */
 const PATHQ=[
  {id:"pa1",text:"How do you feel about your current (or most recent) job?",opts:[["Love it — I want to grow where I am",{pat:.6}],["It's fine, but I want more",{}],["Ready to leave",{pat:.35}],["Not working right now / still in school",{}]]},
- {id:"pa2",text:"What's the main reason you'd look for something new?",opts:[["More money",{pay:1}],["Room to grow",{pat:.6}],["Burned out — I need something different",{}],["I honestly don't know what I want yet",{}],["Getting my first real job",{}]]},
+ {id:"pa2",text:"What's the main reason you'd look for something new?",opts:[["More money",{pay:1}],["Room to grow",{pat:.6}],["Better hours or work-life balance",{h:.2}],["A bad boss or a culture I can't stand",{}],["I want to work remotely",{o:.15}],["I want work that feels more meaningful",{pu:.9}],["Burned out — I need something different",{}],["I honestly don't know what I want yet",{}],["Getting my first real job",{}]]},
  {id:"pa3",text:"What's holding you back the most?",opts:[["Not sure which direction to go",{}],["Missing skills, a degree, or a certification",{}],["No time to study or apply",{pat:.3}],["Afraid of taking a pay cut",{pay:.9}],["No network — no one to refer me",{}]]},
  {id:"pa4",text:"Would you take a lower-level \"stepping-stone\" job if it clearly led to a better career?",opts:[["Yes, if it pays about the same",{pat:.7}],["Yes, even with a small pay cut",{pat:1,pay:.4}],["Only if it pays more",{pat:.4,pay:.9}],["No",{pat:.1}]]},
  {id:"pa5",text:"How soon do you need a change?",opts:[["Within 3 months",{pat:.15}],["Within a year",{pat:.45}],["In 1–3 years",{pat:.8}],["No rush — just exploring",{pat:.9}]]},
- {id:"pa6",text:"Open to moving for the right job?",opts:[["Yes, anywhere",{tr:.6}],["Within my region",{}],["No, I'm staying put",{tr:.2}]]}
+ /* pa6 is stored for the AI summary only. Willingness to relocate is not willingness to travel,
+   so it deliberately scores nothing. */
+ {id:"pa6",text:"Open to moving for the right job?",opts:[["Yes, anywhere",{}],["Within my region",{}],["No, I'm staying put",{}]]},
+ {id:"pa7",text:"How long could you handle lower pay while you retrain?",opts:[["I can't take a pay cut at all",{pat:.1,pay:.9}],["A few months",{pat:.4}],["About a year",{pat:.7}],["Two years or more",{pat:1,pay:.3}]]}
 ].map(o=>Object.assign({t:"mc"},o));
 
 const OPEN=[
@@ -1206,6 +1240,7 @@ function compute(){
     add("pay",sc("pay"),3);add("au",sc("ind"),1.5);add("l",sc("ach"),.5);add("p",sc("ach"),.4);
     add("pr",sc("rec"),.5);add("l",sc("rec"),.5);add("cu",sc("rel"),.6);add("rp",1-sc("sup"),.6);
     add("v",sc("var"),1);add("tr",sc("var"),.7);add("pu",sc("pur"),2);
+    add("h",1-sc("bal"),.8);add("au",sc("bal"),.5);
   }
   const D={}, skip=new Set();
   for(const k of [...Object.keys(DIMS),"pay","pat"]){
@@ -1219,7 +1254,7 @@ function compute(){
   const pr=state.profile, curEdu=pr.edu===""||pr.edu==null?null:Number(pr.edu);
   const sch=A.s_school!=null?Number(A.s_school):null;
   let allowEdu=null;
-  if(curEdu!=null&&sch!=null){ allowEdu = sch<=1 ? curEdu : sch<=3 ? Math.max(curEdu,1) : 3; }
+  if(curEdu!=null&&sch!=null){ allowEdu = sch<=1 ? curEdu : sch<=3 ? Math.max(curEdu,1) : sch<=4 ? Math.max(curEdu,2) : 3; }
   const nDims=Object.keys(DIMS).filter(k=>!skip.has(k)).length;
   // Confidence grows with answers: early scores stay close to the middle so a few answers can't look like a sure thing.
   const totalQ=allItems().filter(i=>i.t!=="open").length, conf=Math.min(1,.35+.65*answered/(totalQ*.75));

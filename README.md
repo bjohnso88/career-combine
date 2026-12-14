@@ -17,14 +17,14 @@ drills and the results come from your answers.
 | --- | --- | --- |
 | Check-in | Resume + basics | Skills found on your resume, experience, education, and the field you work in |
 | Interests | 30 activities, each rated twice | How much you'd **enjoy** each kind of work and how **good** you are at it now (Holland RIASEC) |
-| What you'd work with | Pick any of 20 | Subjects you'd enjoy working with (animals, food, machines, kids, money…). Only lifts careers that match |
+| What you'd work with | Pick any of 22 | Subjects you'd enjoy working with (animals, food, machines, kids, money…). Only lifts careers that match |
 | Personality | 30 statements | Big Five traits, using public-domain IPIP items |
-| Values | Ranking + 2 sliders | What matters most, plus your pay floor and 5-year pay target |
-| Work style | 7 sliders | Travel, coding, commission, hours, remote vs. on-site, people time, more school |
+| Values | Ranking of 9 + 2 sliders | What matters most, plus your pay floor and 5-year pay target (both shown with a rough hourly equivalent) |
+| Work style | 7 sliders | Travel, coding, commission, hours, remote vs. on-site, people time, more school (up to a graduate degree) |
 | True/false | 13 | Quick gut calls on work preferences |
 | This or that | 6 | Forced choices between two kinds of work |
 | Scenarios | 11 | What you'd actually do in real work situations, worded for your field |
-| Your path | 6 | Where you are now, why you're looking, and what's in the way |
+| Your path | 7 | Where you are now, why you're looking, what's in the way, and how long you could take a pay cut |
 | Your field | 4–6 | Questions only for your field, like law school and practice areas for legal, or shifts and patient care for healthcare. 19 fields have their own section; "Something else" lets people type their field and uses the general questions |
 | Your words | 8 open-ended | Not scored. These go into the AI summary |
 
@@ -194,7 +194,9 @@ animals, food, kids, nature, sports, and electrical work. Hand-tuned careers set
 
 **Checking calibration.** `python3 tools/calibrate.py` answers every question the way an
 ideal fit for each career would, then reports where that career lands (needs Python
-Playwright). A well-calibrated build puts nearly every career in its own top 10.
+Playwright). A well-calibrated build puts nearly every career in its own top 10. Add
+`--verbose` to list every sampled career with its rank and write `tools/.calibrate-ranks.json`,
+so two runs can be diffed after a scoring change.
 
 **Checking realistic people.** `python3 tools/personas.py` answers the whole assessment the way
 15 realistic people would (a nurse type, a salesperson, an undecided new grad, and so on), not
