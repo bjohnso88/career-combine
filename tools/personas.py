@@ -101,10 +101,14 @@ def run(path, verbose):
                 else if(per.field_answers&&it.id in per.field_answers)A[it.id]=per.field_answers[it.id];
               }
               const {scored,ready}=analyze();
-              return {ready:ready.ready,top:scored.slice(0,10).map(s=>({n:s.car.n,fit:s.fit,why:s.why,flags:s.flags}))}}""",per)
+              // Check what a person actually sees: the ten cards after near-copies are folded
+              // together, with each card's folded variants counted as part of that card.
+              const groups=groupFamilies(scored,10);
+              return {ready:ready.ready,spread:groups[0].s.fit-groups[groups.length-1].s.fit,
+                top:groups.map(g=>({n:familyName(g),all:[g.s,...g.more].map(x=>x.car.n),fit:g.s.fit,why:g.s.why,flags:g.s.flags}))}}""",per)
             # An expected career has to land in the top 3: that is what a person actually reads.
-            top3=[t["n"].lower() for t in r["top"][:3]]
-            names=[t["n"].lower() for t in r["top"]]
+            top3=[n.lower() for t in r["top"][:3] for n in t["all"]]
+            names=[n.lower() for t in r["top"] for n in t["all"]]
             hit=[e for e in per["expect"] if any(e in n for n in top3)]
             ok=(not per["expect"]) or bool(hit)
             why=""
@@ -116,7 +120,7 @@ def run(path, verbose):
                 bad=[t["n"] for t in r["top"][:3] if any(nf.lower() in f.lower() for f in t["flags"])]
                 if bad: ok=False; why+=" [flagged \""+nf+"\": "+", ".join(bad)+"]"
             out.append((per["name"],ok,r))
-            print(("OK  " if ok else "MISS")+" "+per["name"]+": "+"; ".join(f'{t["n"][:34]} {t["fit"]}' for t in r["top"][:6])+why)
+            print(("OK  " if ok else "MISS")+" "+per["name"]+f' (top-10 spread {r["spread"]})'+": "+"; ".join(f'{t["n"][:30]}{"+"+str(len(t["all"])-1) if len(t["all"])>1 else ""} {t["fit"]}' for t in r["top"][:6])+why)
             if verbose:
                 for t in r["top"][:3]: print("      why:",t["why"],"| flags:",t["flags"])
         b.close()

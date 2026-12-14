@@ -1705,10 +1705,43 @@ function searchCareers(q){
   return lastScored.map((s,i)=>({s,i,t:(s.car.n+' '+(s.car.titles||'')).toLowerCase()})).filter(x=>words.every(w=>x.t.includes(w)))
     .sort((a,b)=>(exact(b)-exact(a))||(b.s.car.n.toLowerCase().includes(words[0])-a.s.car.n.toLowerCase().includes(words[0]))||a.i-b.i).slice(0,8);
 }
+/* Near-copies. BLS splits some occupations into variants that read almost the same to a person
+   (five kinds of cook, four kinds of special education teacher), and a top 10 made of four of them
+   wastes eight of the ten slots. Variants of one base occupation share a SOC "broad group" — the
+   detailed code with its last digit zeroed — so when two or more land in the top 10 they take one
+   card between them and the rest are listed inside it. Hand-tuned careers already stand for a group
+   of SOC codes, so they're never folded into another card. The full list stays searchable under
+   "Look up any career". */
+const familyKey=c=>c.gen&&c.bls&&c.bls.soc?c.bls.soc.slice(0,6)+"0":null;
+function groupFamilies(list,limit,window){
+  const out=[], at={};
+  for(let i=0;i<list.length&&i<(window||60);i++){
+    const s=list[i], k=familyKey(s.car);
+    if(k!=null&&at[k]!=null){out[at[k]].more.push(s);continue}  // a variant of a card we already have
+    if(out.length>=limit)continue;                               // full, but keep looking for variants
+    if(k!=null)at[k]=out.length;
+    out.push({s,more:[]});
+  }
+  return out;
+}
+/* What to call a folded card: the part every variant shares, before the comma BLS uses to split
+   them ("Cooks, Restaurant" and "Cooks, Short Order" are both "Cooks"). Where the variants don't
+   share that, the best-fitting one keeps its own name. */
+function familyName(g){
+  if(!g.more.length)return g.s.car.n;
+  const base=g.s.car.n.split(",")[0].trim();
+  return g.more.every(x=>x.car.n.split(",")[0].trim()===base)?base:g.s.car.n;
+}
 function renderResults(){
   const {P,scored,code,mbti,ready}=analyze();
-  const top=scored.slice(0,10), low=P.answered<P.total*.6, pr=state.profile;
-  const indMatches=scored.filter(s=>s.ind&&!top.includes(s)).slice(0,3);
+  const groups=groupFamilies(scored,10), top=groups.map(g=>g.s);
+  const shownSet=new Set(groups.flatMap(g=>[g.s,...g.more]));
+  const low=P.answered<P.total*.6, pr=state.profile;
+  const indMatches=scored.filter(s=>s.ind&&!shownSet.has(s)).slice(0,3);
+  // Too close to call: when the ten cards sit within a few points of each other, the order between
+  // them is noise, and printing it as a confident ranking would oversell it.
+  const spread=top.length>=5?top[0].fit-top[top.length-1].fit:99;
+  const flat=spread<=3;
   const vals=Array.isArray(state.answers.rank_values)?state.answers.rank_values.map(k=>VALUES.find(v=>v[0]===k)[1].split(" — ")[0]):null;
   let h='<div class="kicker">'+(pr.name?esc(pr.name)+"'s scouting report":"Your scouting report")+'</div><h2 class="sec">Best-fit careers</h2>';
   if(!ready.ready){
@@ -1719,11 +1752,12 @@ function renderResults(){
     app.innerHTML=h; updateHeader(); return;
   }
   if(low)h+='<div class="warnbox"><strong>Early read.</strong> You\'ve answered '+P.answered+' of '+P.total+' scored questions, and these are based only on those. The ranking firms up as you answer more. <button class="btn sm" data-go="'+firstUnansweredPage()+'">Keep going</button></div>';
-  h+='<div class="top3">'+top.slice(0,3).map((s,i)=>'<div class="card"><div class="rk">#'+(i+1)+(s.ind?' · '+esc(pr.industry.trim()):'')+'</div><div class="nm">'+esc(s.car.n)+'</div><div class="pc">'+s.fit+'%</div><div class="small">'+esc(subline(s.car))+'</div></div>').join("")+'</div>';
+  h+='<div class="top3">'+groups.slice(0,3).map((g,i)=>{const s=g.s;return '<div class="card"><div class="rk">#'+(i+1)+(s.ind?' · '+esc(pr.industry.trim()):'')+'</div><div class="nm">'+esc(familyName(g))+'</div><div class="pc">'+s.fit+'%</div><div class="small">'+esc(subline(s.car))+(g.more.length?' · '+(g.more.length+1)+' BLS variants':'')+'</div></div>'}).join("")+'</div>';
   h+='<div class="nav noprint" style="margin:6px 0 4px"><button class="btn" data-act="pdf">Download results as PDF</button></div>';
   h+='<p class="small">Fit blends your work-style match (the biggest part), your interests, and the subjects you picked, plus pay fit (weighted by how much you ranked pay), the job outlook (weighted by how much you said security matters) and smaller boosts for abilities you rated high and skills on your resume. Only parts you\'ve answered count. Your field answers move careers up or down, and dealbreakers subtract points.</p>';
   lastScored=scored;
-  h+=top.map((s,i)=>resultCard(s,i+1,i<3)).join("");
+  if(flat)h+='<div class="warnbox"><strong>Too close to call.</strong> Your top ten land within '+spread+' point'+(spread===1?'':'s')+' of each other, so the order between them is noise — read them as one shortlist, not a ranking. The eight <button class="btn sm" data-go="'+(PAGES.length-1)+'">open-ended questions</button>, and pasting the AI summary at the bottom of this page into an assistant, will tell you more than the order here does.</div>';
+  h+=groups.map((g,i)=>resultCard(g.s,i+1,i<3,g)).join("");
   h+='<div class="noprint"><h2 class="sec">Look up any career</h2><p class="lede">All '+scored.length.toLocaleString("en-US")+' careers are scored for you. Search to see where any job lands.</p>'+
     '<input type="search" id="careerSearch" placeholder="Try nurse, electrician, pilot, accountant…" aria-label="Search careers" autocomplete="off"><div id="searchOut"></div></div>';
   h+=dirsPanel();
@@ -1849,10 +1883,10 @@ function relBlock(c){
   if(!rows.length)return '';
   return '<div class="small"><strong>Specific jobs in this group:</strong> '+rows.map(x=>'<button type="button" class="linkbtn" data-find="'+esc(x.s.car.n)+'">'+esc(x.s.car.n)+'</button> '+x.s.fit+'%').join(' · ')+'</div>';
 }
-function resultCard(s,rank,open){
-  const c=s.car, pr=state.profile;
+function resultCard(s,rank,open,g){
+  const c=s.car, pr=state.profile, more=(g&&g.more)||[];
   const watch=[...s.flags,...s.cons.filter(x=>!s.flags.some(f=>f.toLowerCase().includes(x.split(" ").pop().replace(".",""))))].slice(0,4);
-  return '<details class="res"'+(open?" open":"")+'><summary><span class="no">'+rank+'</span><span class="nm">'+esc(c.n)+(s.ind?'<span class="tag ind">'+esc(pr.industry.trim())+'</span>':'')+'<small>'+esc(subline(c))+'</small></span><span class="fit">'+s.fit+'%</span><span class="fitbar"><i style="width:'+s.fit+'%"></i></span></summary>'+
+  return '<details class="res"'+(open?" open":"")+'><summary><span class="no">'+rank+'</span><span class="nm">'+esc(g?familyName(g):c.n)+(more.length?'<span class="tag">'+(more.length+1)+' variants</span>':'')+(s.ind?'<span class="tag ind">'+esc(pr.industry.trim())+'</span>':'')+'<small>'+esc(subline(c))+'</small></span><span class="fit">'+s.fit+'%</span><span class="fitbar"><i style="width:'+s.fit+'%"></i></span></summary>'+
   '<div class="body">'+
   (c.desc?'<p class="desc">'+esc(c.desc)+'</p>':'')+
   (s.why.length?'<div><span class="good">Why it fits</span><ul class="why">'+s.why.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>':'')+
@@ -1860,6 +1894,7 @@ function resultCard(s,rank,open){
   '<div class="facts"><div><span>Pay (entry · yr 4 · senior)</span>$'+c.pay[0]+'k · $'+c.pay[1]+'k · $'+c.pay[2]+'k</div><div><span>Travel</span>'+esc(c.trv)+'</div><div><span>Work-life</span>'+esc(c.wlb)+'</div><div><span>Ease of entry</span>'+esc(c.ease)+'</div><div><span>Typical education</span>'+esc(cap(EDU_NEED[c.edu]))+'</div><div><span>AI exposure</span>'+esc(aiLabel(c))+'</div><div><span>Interest code</span>'+c.r+'</div></div>'+
   (mySkillsCount()?'<div class="small"><strong>Skills to build:</strong> '+(s.gapsSk.length?esc(s.gapsSk.slice(0,3).map(k=>SK[k][0]).join(", ")):"none of the core ones — go deeper")+'</div>':'')+
   '<div class="small"><strong>Search for:</strong> '+esc(c.titles)+'</div>'+(c.step?'<div class="small"><strong>'+(c.gen?'Path in':'First move')+':</strong> '+esc(c.step)+'</div>':'')+
+  (more.length?'<div class="small"><strong>BLS splits this into '+(more.length+1)+' jobs</strong>, each scored on its own and folded into one card here: '+[s,...more].map(x=>'<button type="button" class="linkbtn" data-find="'+esc(x.car.n)+'">'+esc(x.car.n)+'</button> '+x.fit+'%').join(' · ')+'. Everything below is for '+esc(c.n)+'.</div>':'')+
   blsBlock(c)+researchBlock(c)+relBlock(c)+
   (c.gen?'<div class="small">'+(c.est?'This job has little O*NET data, so much of its profile is estimated from similar jobs. ':'')+'Profile computed from O*NET job data'+(researchOf(c)?'.':'; AI exposure not rated yet.')+'</div>':'')+
   '<div class="small">'+[["Interest match",s.interest],["ability match",s.ability],["resume match",s.skillFit],["subject match",s.subjFit],["work-style match",s.dimSim],["pay match",s.payFit],["outlook",s.outlook&&s.outlook.v]].filter(x=>x[1]!=null).map(x=>x[0]+' '+pct(x[1])).join(' · ').replace(/^./,c=>c.toUpperCase())+'</div></div></details>';
