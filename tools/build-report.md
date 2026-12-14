@@ -4,6 +4,7 @@ Built from OEWS May 2025 and O*NET db_31_0_excel.zip.
 
 OEWS (May 2025): 825 detailed occupations with annual wages
 Employment Projections: 831 occupations
+- long hours: 716 occupations have a "more than 40 hours" share
 
 ## Calibration against hand-tuned careers
 Each trait is rescaled with a straight-line fit from O*NET's measure to the hand-tuned values. r is how well they agree (1 = perfectly).
@@ -21,7 +22,7 @@ Each trait is rescaled with a straight-line fit from O*NET's measure to the hand
 | da | 40 | 0.74 | y = -0.55 + 1.34x |
 | th | 40 | 0.73 | y = -0.02 + 1.21x |
 | rp | 43 | – | rule by job family |
-| h | 40 | -0.20 | y = 0.27 + 0.50x |
+| h | 40 | 0.01 | y = 0.38 + 0.50x |
 | o | 43 | 0.59 | y = 0.10 + 1.37x |
 | w | 40 | 0.55 | y = -0.48 + 1.42x |
 | pr | 40 | 0.47 | y = 0.14 + 0.72x |
@@ -51,7 +52,7 @@ Each trait is rescaled with a straight-line fit from O*NET's measure to the hand
 - override 19-1041 Epidemiologists: {"pay":[66,87,126],"edu":3,"ease":"Hard","d":{"c":0.3},"trv":"Rare","wlb":"Demanding"}
 - override 19-2011 Astronomers: {"pay":[89,129,181],"edu":3,"ease":"Hard","titles":"Astronomer, Astrophysicist, Research Astrophysicist"}
 - override 19-2042 Geoscientists, Except Hydrologists and Geographers: {"pay":[67,102,170],"edu":2,"ease":"Medium","d":{"tr":0.3},"trv":"Regular","wlb":"Demanding","step":"Typical entry: bachelor's degree. About 38 states license Professional Geologists (ASBOG exams), which is needed to sign public reports."}
-- override 19-4013 Food Science Technicians: {"pay":[43,52,71],"edu":1,"ease":"Easy","d":{"th":0.55},"trv":"Some","wlb":"Demanding"}
+- override 19-4013 Food Science Technicians: {"pay":[43,52,71],"edu":1,"ease":"Easy","d":{"th":0.55},"trv":"Some","wlb":"Mixed"}
 - override 19-4043 Geological Technicians, Except Hydrologic Technicians: {"pay":[40,53,86],"edu":1,"ease":"Medium","step":"Typical entry: associate's degree; then moderate-term on-the-job training. Many postings, especially in oil and gas, prefer a bachelor's in geology or a related science."}
 - override 19-4051 Nuclear Technicians: {"pay":[86,110,129],"edu":1,"ease":"Easy","titles":"Health Physics Technician (HP Tech), Nuclear Auxiliary Operator, Nuclear Equipment Operator (NEO), Radiation Protection Technician (RPT)"}
 - override 19-4092 Forensic Science Technicians: {"pay":[53,72,106],"edu":2,"ease":"Medium","step":"Typical entry: bachelor's degree; then moderate-term on-the-job training. A proficiency exam or lab approval may be needed before working cases alone, and some states license analysts."}
@@ -72,7 +73,7 @@ Each trait is rescaled with a straight-line fit from O*NET's measure to the hand
 - override 27-2021 Athletes and Sports Competitors: {"pay":[32,67,426],"edu":0,"ease":"Hard"}
 - override 27-2023 Umpires, Referees, and Other Sports Officials: {"pay":[29,41,70],"edu":0,"ease":"Easy","wlb":"Mixed","d":{"tr":0.3},"trv":"Regular"}
 - override 27-2032 Choreographers: {"pay":[38,55,107],"edu":0,"ease":"Easy","d":{"tr":0.2},"trv":"Some","wlb":"Mixed"}
-- override 27-2041 Music Directors and Composers: {"pay":[46,74,135],"edu":2,"ease":"Medium","d":{"tr":0.2},"trv":"Some","wlb":"Mixed"}
+- override 27-2041 Music Directors and Composers: {"pay":[46,74,135],"edu":2,"ease":"Medium","d":{"tr":0.2},"trv":"Some","wlb":"Demanding"}
 - override 27-3011 Broadcast Announcers and Radio Disc Jockeys: {"pay":[32,47,107],"edu":2,"ease":"Hard"}
 - override 27-3023 News Analysts, Reporters, and Journalists: {"pay":[41,62,121],"edu":2,"ease":"Medium","wlb":"Demanding"}
 - override 27-3042 Technical Writers: {"pay":[64,90,130],"edu":2,"ease":"Medium","titles":"Technical Writer, Documentation Specialist, Engineering Writer, Information Developer"}
@@ -119,13 +120,13 @@ Each trait is rescaled with a straight-line fit from O*NET's measure to the hand
 - override 49-9063 Musical Instrument Repairers and Tuners: {"pay":[34,46,65],"edu":1,"ease":"Easy"}
 - override 51-2011 Aircraft Structure, Surfaces, Rigging, and Systems Assemblers: {"pay":[53,65,95],"edu":0,"ease":"Easy","sk":["handson","training","teaching"]}
 - override 51-2031 Engine and Other Machine Assemblers: {"pay":[42,54,76],"edu":0,"ease":"Easy","sk":["handson"]}
-- override 51-2051 Fiberglass Laminators and Fabricators: {"pay":[38,47,59],"edu":0,"ease":"Easy","sk":["handson","safety"],"d":{"th":0.9},"trv":"Rare","wlb":"Demanding","step":"Typical entry: high school diploma or equivalent; then moderate-term on-the-job training. A respirator fit test is usually required."}
+- override 51-2051 Fiberglass Laminators and Fabricators: {"pay":[38,47,59],"edu":0,"ease":"Easy","sk":["handson","safety"],"d":{"th":0.9},"trv":"Rare","wlb":"Mixed","step":"Typical entry: high school diploma or equivalent; then moderate-term on-the-job training. A respirator fit test is usually required."}
 - override 51-2061 Timing Device Assemblers and Adjusters: {"pay":[28,63,76],"edu":0,"ease":"Easy","titles":"Calibration Specialist, Calibrator, Time Stamp Assembler"}
 - override 51-3091 Food and Tobacco Roasting, Baking, and Drying Machine Operators and Tenders: {"pay":[35,45,57],"edu":0,"ease":"Easy","d":{"pr":0.15,"cu":0.25},"trv":"Rare","wlb":"Demanding"}
 - override 51-3093 Food Cooking Machine Operators and Tenders: {"pay":[34,42,51],"edu":0,"ease":"Easy","d":{"au":0.4},"trv":"Rare","wlb":"Mixed"}
 - override 51-4022 Forging Machine Setters, Operators, and Tenders, Metal and Plastic: {"pay":[40,49,64],"edu":0,"ease":"Easy","titles":"Forge Operator, Forge Press Operator, Hammer Operator, Process Technician (Process Tech)"}
 - override 51-4032 Drilling and Boring Machine Tool Setters, Operators, and Tenders, Metal and Plastic: {"pay":[39,49,63],"edu":0,"ease":"Easy","titles":"CNC Drilling Operator (Computer Numerical Control Drilling Operator), Drill Operator, Drill Setup Operator, Machine Operator"}
-- override 51-4034 Lathe and Turning Machine Tool Setters, Operators, and Tenders, Metal and Plastic: {"pay":[40,51,65],"edu":0,"ease":"Easy","d":{"cu":0.25,"pr":0.2},"trv":"Rare","wlb":"Demanding"}
+- override 51-4034 Lathe and Turning Machine Tool Setters, Operators, and Tenders, Metal and Plastic: {"pay":[40,51,65],"edu":0,"ease":"Easy","d":{"cu":0.25,"pr":0.2},"trv":"Rare","wlb":"Mixed"}
 - override 51-4061 Model Makers, Metal and Plastic: {"pay":[44,63,93],"edu":0,"ease":"Easy","titles":"Metal Model Maker, Model Builder, Model Maker, Molding Technician (Molding Tech)"}
 - override 51-4062 Patternmakers, Metal and Plastic: {"pay":[46,58,76],"edu":0,"ease":"Medium","step":"Typical entry: high school diploma or equivalent; then moderate-term on-the-job training. Many learn through a registered patternmaker apprenticeship of about 5 years (Wisconsin's is 9,824 work hours plus 576 class hours)."}
 - override 51-4122 Welding, Soldering, and Brazing Machine Setters, Operators, and Tenders: {"pay":[39,48,62],"edu":0,"ease":"Easy","titles":"Robotic Welding Operator, Spot Welder, Welding Machine Operator, Machine Operator"}
@@ -156,7 +157,7 @@ Each trait is rescaled with a straight-line fit from O*NET's measure to the hand
 - override 51-9197 Tire Builders: {"pay":[44,57,70],"edu":0,"ease":"Easy","titles":"Green Tire Builder, Retread Technician, Tire Builder, Tire Retreader","d":{"h":0.7},"trv":"Rare","wlb":"Demanding"}
 - override 53-2012 Commercial Pilots: {"pay":[72,123,229],"edu":1,"ease":"Hard"}
 - override 53-2021 Air Traffic Controllers: {"pay":[91,148,203],"edu":1,"ease":"Hard","d":{"h":0.75},"trv":"Rare","wlb":"Demanding","step":"Typical entry: associate's degree; then long-term on-the-job training. Applicants must be U.S. citizens, apply before age 31, pass the ATSA aptitude test, a medical exam and a security check, and finish the FAA Academy; controllers must retire at 56."}
-- override 53-2022 Airfield Operations Specialists: {"pay":[39,57,90],"edu":0,"ease":"Easy","d":{"th":0.7},"trv":"Rare","wlb":"Demanding","step":"Typical entry: high school diploma or equivalent; then long-term on-the-job training. A TSA background check is required, and many airports prefer an aviation degree."}
+- override 53-2022 Airfield Operations Specialists: {"pay":[39,57,90],"edu":0,"ease":"Easy","d":{"th":0.7},"trv":"Rare","wlb":"Mixed","step":"Typical entry: high school diploma or equivalent; then long-term on-the-job training. A TSA background check is required, and many airports prefer an aviation degree."}
 - override 53-3011 Ambulance Drivers and Attendants, Except Emergency Medical Technicians: {"pay":[29,35,42],"edu":0,"ease":"Easy","step":"Typical entry: high school diploma or equivalent; then moderate-term on-the-job training. Employers usually require a clean driving record, often age 21+, an emergency vehicle operator course (EVOC), CPR, and a background check."}
 - override 53-3054 Taxi Drivers: {"pay":[36,42,68],"edu":0,"ease":"Easy","titles":"Taxi Driver, Cab Driver, Rideshare Driver, Uber or Lyft Driver"}
 - override 53-4011 Locomotive Engineers: {"pay":[68,81,101],"edu":0,"ease":"Medium","step":"Typical entry: high school diploma or equivalent; less than 5 years of experience in a related job; then moderate-term on-the-job training. Most start as railroad conductors."}
@@ -167,8 +168,8 @@ Each trait is rescaled with a straight-line fit from O*NET's measure to the hand
 - override 53-5031 Ship Engineers: {"pay":[70,110,151],"edu":1,"ease":"Medium","titles":"Ferry Engineer, Port Engineer, Towboat Engineer, Tug Boat Engineer","step":"Typical entry: postsecondary nondegree award; less than 5 years of experience in a related job. A Coast Guard Merchant Mariner Credential with an engine endorsement and a TWIC card are required; most get there through a 4-year maritime academy or years at sea (an oiler needs at least 3 years to become third engineer)."}
 - override 53-6032 Aircraft Service Attendants: {"pay":[35,40,52],"edu":0,"ease":"Easy","d":{"cu":0.3,"pr":0.2},"trv":"Rare","wlb":"Demanding"}
 - override 53-6041 Traffic Technicians: {"pay":[43,59,80],"edu":0,"ease":"Easy","titles":"Traffic Control Technician (Traffic Control Tech), Traffic Signal Technician (TST), Traffic Survey Technician (Traffic Survey Tech), Transportation Technician (Transportation Tech)","step":"Typical entry: high school diploma or equivalent; then moderate-term on-the-job training. Traffic signal jobs usually also want electronics training and IMSA certification."}
-- override 53-6051 Transportation Inspectors: {"pay":[50,92,124],"edu":0,"ease":"Medium","titles":"Aviation Safety Inspector, Marine Cargo Surveyor, Petroleum Inspector, Railroad Safety Inspector","d":{"tr":0.5},"trv":"Regular","wlb":"Demanding","step":"Typical entry: high school diploma or equivalent; then moderate-term on-the-job training. Most inspectors first spend years in the industry they inspect; FAA aviation safety inspectors, for example, need pilot or mechanic certificates and long experience."}
-- override 53-6061 Passenger Attendants: {"pay":[30,38,44],"edu":0,"ease":"Easy","d":{"pr":0.3},"trv":"Rare","wlb":"Mixed"}
+- override 53-6051 Transportation Inspectors: {"pay":[50,92,124],"edu":0,"ease":"Medium","titles":"Aviation Safety Inspector, Marine Cargo Surveyor, Petroleum Inspector, Railroad Safety Inspector","d":{"tr":0.5},"trv":"Regular","wlb":"Mixed","step":"Typical entry: high school diploma or equivalent; then moderate-term on-the-job training. Most inspectors first spend years in the industry they inspect; FAA aviation safety inspectors, for example, need pilot or mechanic certificates and long experience."}
+- override 53-6061 Passenger Attendants: {"pay":[30,38,44],"edu":0,"ease":"Easy","d":{"pr":0.3},"trv":"Rare","wlb":"Demanding"}
 - override 53-7011 Conveyor Operators and Tenders: {"pay":[37,42,54],"edu":0,"ease":"Easy","d":{"pr":0.1},"trv":"Rare","wlb":"Demanding"}
 - override 53-7021 Crane and Tower Operators: {"pay":[48,68,93],"edu":0,"ease":"Medium"}
 - override 53-7041 Hoist and Winch Operators: {"pay":[39,56,106],"edu":0,"ease":"Easy","sk":["handson","safety","training"]}

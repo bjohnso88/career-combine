@@ -1179,6 +1179,15 @@ const PRO_TEXT={h:"You're OK with long hours, which this role often has.",p:"You
 const DIMS={c:"coding",tr:"travel",s:"selling",cu:"working with people and customers",l:"leading people",au:"independence",v:"variety",p:"pressure and deadlines",da:"working with data",th:"hands-on, physical work",rp:"commission-based pay",h:"long hours",o:"being on-site or in the field",w:"writing",pr:"presenting",en:"building your own thing",pu:"purpose and helping people"};
 /* [weight, over-penalty (job demands more than you want), under-penalty (job gives less than you want)] */
 const SPEC={c:[2,1,.15],tr:[1.4,1,.8],s:[1.8,1,.35],cu:[1,1,.7],l:[.9,.6,1],au:[.7,.7,1],v:[.8,1,1],p:[1,1,.15],da:[1,1,.8],th:[.9,1,.8],rp:[1.4,1,.25],h:[1.1,1,.1],o:[.6,1,1],w:[.7,1,.1],pr:[.7,1,.2],pu:[.9,.15,1]};
+/* How far each generated career's work-style trait can be trusted. careers-bls.js ships the
+   agreement (r) between O*NET's measure of a trait and the hand-tuned careers' values, from the
+   calibration table in tools/build-report.md. Where the two disagree (long hours, independence,
+   variety) the trait is mostly noise, so it counts for less on generated careers and isn't used
+   as a reason or a flag. Hand-tuned careers are judgment calls and always count in full.
+   An older careers-bls.js without the map falls back to the three traits the report flagged. */
+const AGREE_MIN=.3;
+const GEN_AGREE=typeof CAREERS_BLS_AGREEMENT!=="undefined"?CAREERS_BLS_AGREEMENT:{h:0,au:.16,v:.24};
+const trustOf=(car,k)=>{if(!car.gen)return 1;const r=GEN_AGREE[k];return r==null||r>=AGREE_MIN?1:Math.max(.2,r/AGREE_MIN)};
 const RNAME={R:"Building",I:"Investigating",A:"Creating",S:"Helping",E:"Persuading",C:"Organizing"};
 const RDESC={R:"hands-on work with tools, equipment, and physical things",I:"figuring things out, analysis, research",A:"design, writing, creative work",S:"teaching, helping, caring for people",E:"leading, selling, persuading, taking risks",C:"organizing, data accuracy, process"};
 const B5NAME={O:"Openness",C:"Conscientiousness",E:"Extraversion",A:"Agreeableness",N:"Emotional steadiness"};
@@ -1287,9 +1296,10 @@ function scoreCareer(car,P){
   const spec=Object.assign({},SPEC,{en:[.3+.9*(car.d.en||0),1,1]});
   for(const k in spec){
     if(P.skip.has(k))continue;
-    const [w,ov,un]=spec[k], cd=car.d[k]||0, ud=U[k], diff=cd-ud;
+    const [w0,ov,un]=spec[k], w=w0*trustOf(car,k), cd=car.d[k]||0, ud=U[k], diff=cd-ud;
+    if(!w)continue;
     const p=w*(diff>0?diff*ov:-diff*un);
-    pen+=p; wsum+=w; parts.push({k,cd,ud,p,w,diff});
+    pen+=p; wsum+=w; parts.push({k,cd,ud,p,w,diff,trust:w/w0});
   }
   const dimSim=wsum?1-pen/wsum:null;
   // Pay only counts once you've told us your numbers.
@@ -1316,7 +1326,7 @@ function scoreCareer(car,P){
   if(car.d.rp>=.6&&U.rp<=.25){total-=.06;flags.push("A big chunk of pay is commission")}
   if(car.d.tr>=.6&&U.tr<=.2){total-=.06;flags.push("Lots of travel, more than you want")}
   if(car.d.tr<=.15&&U.tr>=.7){total-=.03;flags.push("Almost no travel, and you want a lot")}
-  if(car.d.h>=.8&&U.h<=.3){total-=.05;flags.push("Long hours are common")}
+  if(car.d.h>=.8&&U.h<=.3&&trustOf(car,"h")===1){total-=.05;flags.push("Long hours are common")}
   if(P.minSet&&car.pay[0]<P.minPay-10){total-=.04;flags.push("Typical starting pay ($"+car.pay[0]+"k) is under your minimum ($"+P.minPay+"k)")}
   if(car.ease==="Hard"&&U.pat<.35){total-=.03;flags.push("Hard to break into; expect a multi-year path")}
   if(P.allowEdu!=null&&car.edu>P.allowEdu){total-=.05*(car.edu-P.allowEdu);flags.push("Usually needs "+EDU_NEED[car.edu]+", more school than you said you'd take on")}
@@ -1337,9 +1347,10 @@ function scoreCareer(car,P){
   if(fb<=-.05)flags.push("Clashes with what you said about "+FIELDQ[curField()].name);
   // reasons
   // Only call it a reason when you clearly lean that way (.7+), not for middle-of-the-road answers.
-  const pros=parts.filter(x=>x.cd>=.6&&x.ud>=.7).sort((a,b)=>b.w*Math.min(b.cd,b.ud)-a.w*Math.min(a.cd,a.ud)).slice(0,2)
+  const told=parts.filter(x=>x.trust>=.5); // traits worth putting in words
+  const pros=told.filter(x=>x.cd>=.6&&x.ud>=.7).sort((a,b)=>b.w*Math.min(b.cd,b.ud)-a.w*Math.min(a.cd,a.ud)).slice(0,2)
     .map(x=>PRO_TEXT[x.k]||"You want "+DIMS[x.k]+", and this role is heavy on it.");
-  const lows=parts.filter(x=>["c","s","rp","h","tr"].includes(x.k)&&x.cd<=.25&&x.ud<=.3).slice(0,1)
+  const lows=told.filter(x=>["c","s","rp","h","tr"].includes(x.k)&&x.cd<=.25&&x.ud<=.3).slice(0,1)
     .map(x=>"Light on "+DIMS[x.k]+", which suits you.");
   const top2=P.riN>=6?Object.entries(P.R).filter(e=>e[1]!=null).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>e[0]):[];
   const ints=top2.includes(car.r[0])&&P.R[car.r[0]]>=.6?["Matches your strongest interest area: "+RNAME[car.r[0]]+" ("+RDESC[car.r[0]]+")."]:[];
@@ -1350,7 +1361,7 @@ function scoreCareer(car,P){
   const payr=payFit==null||payFit<.9?[]
     :P.targetSet?["Pay lines up: about $"+mid+"k a few years in, against your $"+P.target+"k five-year target."]
     :["Pay clears the floor you set: about $"+mid+"k a few years in, against your $"+P.minPay+"k minimum."];
-  const cons=parts.filter(x=>x.p>=.18*x.w&&x.p>.08).sort((a,b)=>b.p-a.p).slice(0,2)
+  const cons=told.filter(x=>x.p>=.18*x.w&&x.p>.08).sort((a,b)=>b.p-a.p).slice(0,2)
     .map(x=>x.diff>0?"Asks for more "+DIMS[x.k]+" than you want.":"Less "+DIMS[x.k]+" than you'd like.");
   const gapsSk=car.sk.filter(s=>!P.skills.has(s));
   const shown=.5+(clamp(total)-.5)*P.conf;
