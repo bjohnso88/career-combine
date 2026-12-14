@@ -423,15 +423,32 @@ function stepText(soc, e) {
    Most come from O*NET knowledge importance; a few have no O*NET measure and use job families. */
 const SUBJ_RULES = {
   electric: ["47-2111", "47-2231", "49-2", "49-9051", "49-9052", "49-9097", "17-2071", "17-2072", "17-3023", "51-202"],
-  animals: ["31-9096", "29-2056", "29-1131", "39-2011", "39-2021", "45-2093", "19-1023", "33-9011", "45-3031", "19-1011"],
+  animals: ["31-9096", "29-2056", "29-1131", "39-2011", "39-2021", "45-2093", "19-1023", "33-9011", "45-3031", "19-1011", "45-2021", "29-1215", "19-4021"],
   nature: ["45-", "37-3", "19-1013", "19-1031", "19-1032", "19-4071", "19-2041", "19-4042", "19-1029", "11-9013", "33-2022", "19-2043"],
-  kids: ["25-2", "25-3021", "25-9042", "25-9043", "39-9011", "21-1021", "29-1221", "29-1243", "19-3034", "21-1012", "25-4022"],
-  food: ["35-1011", "35-1012", "35-2", "51-301", "51-302", "51-309", "11-9051", "29-1031", "19-1012"],
-  sports: ["27-2021", "27-2022", "27-2023", "39-9031", "29-9091", "29-1128", "39-3091"],
+  kids: ["25-2", "25-3021", "25-9042", "25-9043", "39-9011", "21-1021", "29-1221", "29-1243", "19-3034", "21-1012", "25-4022", ["25-3031", .8], ["25-9045", .8], ["43-4121", .4]],
+  food: ["35-1011", "35-1012", "35-2", "51-301", "51-302", "51-309", "11-9051", "29-1031", "19-1012", ["35-3", .7], ["35-9", .6], ["51-3", .8], ["41-2031", .2]],
+  sports: ["27-2021", "27-2022", "27-2023", "39-9031", "29-9091", "29-1128", "39-3091", ["13-1011", .7], ["25-1193", .8], ["39-1014", .3]],
   music: ["27-2041", "27-2042", "27-2031", "27-2032", "27-2011", "27-2012", "27-2099", "27-4011", "27-4012", "27-4014", "25-1121", "25-3021"],
-  hosp: ["11-9081", "43-4081", "39-6", "39-7", "41-3041", "53-2031", "37-2012", "53-6061"],
+  hosp: ["11-9081", "43-4081", "39-6", "39-7", "41-3041", "53-2031", "37-2012", "53-6061", ["35-3011", .6], ["35-9031", .7], ["39-3031", .5], ["53-6021", .3], ["39-3", .4]],
+  // Floors for whole job families, used where O*NET's knowledge ratings leave a job with no subject
+  // at all (a third of generated careers had none, so they scored as "neutral" against every pick).
+  // A floor never lowers a value the knowledge ratings already produced.
+  health: [["29-", .6], ["31-", 1]],
+  factory: [["51-", .7]],
+  build: [["47-", .7]],
+  machines: [["49-", .7]],
+  transport: [["53-3", 1], ["53-1", .8], ["53-7", .6], ["53-", .7], ["43-5", .6]],
+  tech: [["15-", .7]],
+  money: [["13-2", .7], ["43-3", .6]],
+  law: [["23-", .8]],
+  safety: [["33-", .7]],
+  science: [["19-", .6]],
+  teach: [["25-", .6]],
+  art: [["27-1", .6], ["39-5", .4], ["41-9012", .5]],
+  media: [["27-3", .7], ["27-4", .6], ["41-9012", .5]],
+  mind: [["21-", .7], ["39-4", .4]],
 };
-const SUBJ_KN = { // subject: [[knowledge key, weight], ...], start (importance 0–1 that counts as "some"), full
+const SUBJ_KN = { // subject: [[knowledge key, weight], ...], start (importance 0-1 that counts as "some"), full
   machines: [[["mechanical", 1]], .5, .85], tech: [[["computers", 1]], .6, .9], build: [[["building", 1]], .5, .85],
   food: [[["food", 1]], .45, .8], health: [[["medicine", 1]], .5, .85], mind: [[["therapy", 1], ["psychology", .8]], .5, .85],
   money: [[["accounting", 1], ["math", .7]], .5, .85], law: [[["law", 1]], .55, .9], art: [[["fineArts", 1], ["design", .6]], .45, .85],
@@ -439,13 +456,32 @@ const SUBJ_KN = { // subject: [[knowledge key, weight], ...], start (importance 
   safety: [[["safety", 1]], .6, .9], transport: [[["transport", 1]], .5, .85], factory: [[["production", 1]], .55, .85],
   teach: [[["education", 1]], .6, .9],
 };
+// Knowledge-derived subjects that only make sense inside certain job families. O*NET's
+// "Transportation" knowledge is rated for anyone who drives to a site (fence erectors, roofers,
+// police), and "Production and Processing" for anyone who makes something (chefs, engineers),
+// which isn't what "driving & moving goods" or "factories" means to someone picking subjects.
+const SUBJ_ONLY = {
+  transport: ["53-", "49-3", "11-3071", "13-1081", "43-5", "33-3052", "17-2121"],
+  factory: ["51-", "11-3051", "17-21", "17-30", "43-5061", "45-4", "47-5", "53-7"],
+};
+const matches = (list, soc) => list.some(pre => soc.startsWith(pre));
+
 function subjectsFor(soc) {
   const out = {};
   for (const [k, [parts, a, b]] of Object.entries(SUBJ_KN)) {
+    if (SUBJ_ONLY[k] && !matches(SUBJ_ONLY[k], soc)) continue;
     const x = Math.max(0, ...parts.map(([kk, w]) => (kn(kk, soc) ?? 0) * w));
     const v = r2(clamp((x - a) / (b - a))); if (v >= .2) out[k] = v;
   }
-  for (const [k, list] of Object.entries(SUBJ_RULES)) if (list.some(pre => soc.startsWith(pre))) out[k] = 1;
+  // Job-family rules. The longest matching prefix wins, and a rule only ever raises a value.
+  for (const [k, list] of Object.entries(SUBJ_RULES)) {
+    let w = null, len = -1;
+    for (const e of list) {
+      const [pre, v] = Array.isArray(e) ? e : [e, 1];
+      if (soc.startsWith(pre) && pre.length > len) { w = v; len = pre.length; }
+    }
+    if (w != null && w > (out[k] || 0)) out[k] = w;
+  }
   return out;
 }
 

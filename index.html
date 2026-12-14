@@ -1315,9 +1315,17 @@ function scoreCareer(car,P){
   // Subject areas: how much the career is about something the person picked (only when they picked any).
   let subjFit=null, subjTop=null;
   // Careers not tied to any particular subject (sales, project management, HR...) count as neutral, not a miss.
-  if(P.subs&&P.subs.length&&car.sub&&Object.keys(car.sub).length){const s=car.sub;let sum=0,best=-1;for(const k of P.subs){const v=s[k]||0;sum+=v;if(v>best){best=v;subjTop=k}}subjFit=.5*sum/P.subs.length+.5*best}
-  else if(P.subs&&P.subs.length)subjFit=.5;
-  const comp=[[interest,.33],[ability,.12],[skillFit,.1],[subjFit,.25],[dimSim,.55*Math.min(1,P.nDims/8)],[payFit,.1+.25*U.pay]].filter(([v,w])=>v!=null&&w>0);
+  if(P.subs&&P.subs.length&&car.sub&&Object.keys(car.sub).length){const s=car.sub;let cov=0,best=-1;
+    // Two halves: how many of your picks the career covers at all (a subject counts as covered
+    // once the career is .6 or more about it), and how strongly it matches your best-matching pick.
+    // Coverage is what makes a career about everything you picked (a vet tech, for animals and
+    // health care) beat one about only one of them (a dental hygienist).
+    for(const k of P.subs){const v=s[k]||0;cov+=Math.min(1,v/.6);if(v>best){best=v;subjTop=k}}
+    subjFit=.6*cov/P.subs.length+.4*best}
+  // Careers tied to no particular subject (sales, project management, admin) can't match a pick,
+  // but shouldn't beat one that does either, so they sit just under neutral rather than at it.
+  else if(P.subs&&P.subs.length)subjFit=.42;
+  const comp=[[interest,.33],[ability,.12],[skillFit,.1],[subjFit,.38],[dimSim,.55*Math.min(1,P.nDims/8)],[payFit,.1+.25*U.pay]].filter(([v,w])=>v!=null&&w>0);
   const cw=comp.reduce((a,[,w])=>a+w,0);
   let total=cw?comp.reduce((a,[v,w])=>a+v*w,0)/cw:.5;
   const flags=[];
