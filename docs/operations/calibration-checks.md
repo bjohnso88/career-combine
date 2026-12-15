@@ -6,16 +6,17 @@ updated: 2026-12-15
 sources:
   - code: tools/calibrate.py
   - code: tools/personas.py
+  - code: tools/check-directions.mjs
   - code: index.html
-verified_at: 1b9a7e6
+verified_at: ee1c760
 ---
 
 # Checking a question or scoring change
 
-Run both after any change to the question arrays or the scoring in
-[[assessment-questions]], before and after, and compare.
+Run all three after any change to the question arrays or the scoring in
+[[assessment-questions]] — the first two before and after, and compare.
 
-Both tools need Python Playwright and the pre-installed Chromium
+All three need Python Playwright and the pre-installed Chromium
 (`PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`); the Python `playwright` package version
 must match the installed browser build. Both serve the repository over a local HTTP
 server on a random port and load the page from it.
@@ -31,6 +32,13 @@ server on a random port and load the page from it.
 > newer one that looks for a browser directory that is not there, and the error names a
 > missing `chromium_headless_shell-<n>` rather than the mismatch.
 
+> ⚠️ `check-directions.mjs` loads Playwright through `createRequire`, the way
+> `tools/build-careers.mjs` loads `xlsx`, because `NODE_PATH` does not apply to ESM
+> imports — a plain `import ... from "playwright"` fails with `ERR_MODULE_NOT_FOUND`
+> however `NODE_PATH` is set. Playwright is deliberately **not** in `tools/package.json`:
+> the `build-careers` workflow runs `npm ci` there and would download a browser driver on
+> every data build. `tools/make-og.mjs` has the plain import and the same limitation.
+
 - `python3 tools/calibrate.py index.html 5 --verbose` — answers every question as an
   ideal fit for each career, then reports where that career ranks. `--verbose` also
   writes `tools/.calibrate-ranks.json` so two runs can be diffed.
@@ -38,13 +46,29 @@ server on a random port and load the page from it.
   in each one's **top 3**, counting a career folded into a family card as the card it is
   folded into. A persona may also assert `no_flag`, a "Watch out for" line that must not
   appear. Each line prints the top-10 fit spread.
+- `NODE_PATH=/opt/node-tools/node_modules node tools/check-directions.mjs` — walks every
+  field's `FIELDQ` section, checks that each direction can be made to win and that every
+  `{token}` resolves in every field, and exits non-zero if not. Covers what calibration
+  structurally cannot; see [[assessment-questions]].
 
-> ⚠️ Read calibration's **aggregate** columns, not a single career's rank. Careers tie on
-> fit in large blocks — most construction and production occupations score within a point
-> of each other — so a one-point fit change moves a career tens of places and tells you
-> almost nothing. Paving Equipment Operators sat at fit 96 against a top of 97 with 112
-> careers at or above it; it read as rank 45. Check the fit scores before believing a
-> rank swing.
+## Reading a calibration run
+
+Fit is a rounded percentage and whole families of careers ask the same things of a
+person, so they tie in large blocks. Rank is therefore not a measurement. Each career is
+reported with `fit`, `gap` (how many points behind the best fit in that run) and `band`
+(how many **distinct** fit scores beat it, plus one; band 1 is tied for the best score).
+Band and gap are stable under ties. Rank is still printed so older runs compare.
+
+> ⚠️ Judge a change on `band` and `gap`, never on rank. Paving Equipment Operators sat
+> at fit 96 against a top of 97 with 112 careers at or above it, and read as rank 45 —
+> a one-point move across one tie cluster, reported as a 38-place regression. In a
+> healthy run the median band is 1 and the median gap is 0, and the furthest career off
+> the lead is a handful of points: a rank table of the same run looks alarming.
+
+> ⚠️ `--verbose` writes `tools/.calibrate-ranks.json` keyed by career name, but the value
+> is an object (`band`, `gap`, `fit`, `rank`, `tied`), not the bare rank it used to be.
+> A script that diffs two runs by reading the value as a number silently compares
+> objects and reports everything as changed.
 
 > ⚠️ Calibration answers the job-security slider `s_secure` at 0, on purpose. Outlook is
 > a property of the occupation (BLS growth, openings, AI exposure), not of the fit
