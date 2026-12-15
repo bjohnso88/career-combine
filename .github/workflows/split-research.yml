@@ -30,11 +30,14 @@ jobs:
         with:
           node-version: 22
 
+      # Before the rewrite, so a bad record is reported as a problem list rather than
+      # crashing `split` on a stack trace. --source-only because `check` also compares
+      # research/ against the source, which is out of step by definition right here.
+      - name: Check the source file
+        run: node tools/research.mjs check --source-only
+
       - name: Rewrite research/ from careers-research.js
         run: node tools/research.mjs split
-
-      - name: Check the source file
-        run: node tools/research.mjs check
 
       - name: Commit any change
         run: |
