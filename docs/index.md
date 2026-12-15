@@ -14,6 +14,7 @@ The wiki was started in grow mode and covers two areas so far.
 1. Changing a question, a score or a dimension: [[assessment-questions]]
 2. Verifying that change: [[calibration-checks]]
 3. Where the generated career list comes from: [[careers-data-build]]
+4. How the results page draws and fetches research: [[results-and-research]]
 
 For everything else, the root `README.md` is still the overview, and
 `/project-docs-setup` will fill the uncovered areas when someone wants the whole
@@ -32,6 +33,8 @@ picture.
 - [[careers-data-build]] -- how `careers-bls.js` and `wages/` are generated from BLS and
   O*NET, how generated careers are calibrated against the hand-tuned ones, and the
   reviewed overrides
+- [[results-and-research]] -- how the scouting report is drawn, how `research/index.json`
+  and the per-career files are fetched, and the one path by which research moves a score
 
 ## decisions
 

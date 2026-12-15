@@ -6,7 +6,7 @@ updated: 2026-12-14
 sources:
   - code: index.html
   - code: README.md
-verified_at: 9d1fea7
+verified_at: faa955c
 ---
 
 # Assessment questions and scoring

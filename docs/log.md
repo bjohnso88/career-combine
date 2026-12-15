@@ -103,3 +103,19 @@ and this page is explicit that an absolute threshold on rank would mislead.
 - [[calibration-checks]] -- the workflow and which tools gate, the `tools/personas.py` exit code,
   why neither Playwright package is pinned in CI, and that `PLAYWRIGHT_BROWSERS_PATH` must
   be set outside the dev container
+
+## 2026-12-15 -- the results page stops drawing itself twice
+
+Branch `fix/results-double-draw`, audit finding 3. `renderResults()` drew the page and then
+called itself once `research/index.json` resolved. Since the index is started at page load
+and is small, it had normally already resolved, so every first visit scored 759 careers
+twice and rebuilt the DOM twice; when it landed later the visitor watched one ranking be
+replaced by another. It now redraws only when the index is still missing and `P.secure` is
+set, which is the only way the index can move a score at all.
+
+- [[results-and-research]] -- new page for an area no page covered: the two research files
+  and when each is fetched, the one path (`outlookOf`, weighted by `P.secure`) by which
+  research reaches a score, the old double draw, and that a failed index fetch resolves to
+  `{}` rather than null on purpose
+
+Still uncovered: the question pages' own rendering, the résumé readers, and the PDF export.
