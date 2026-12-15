@@ -198,3 +198,29 @@ was skill-tag reshuffles, no pay or trait movement.
 - [[careers-data-build]] -- the `github.token` trap, and a note on re-reading a pull
   request's commit list just before merging
 - [[calibration-checks]] -- what the `pull_request` trigger cannot see
+
+## 2026-12-15 -- careers-research.js is validated before it is split
+
+Branch `fix/research-check-order`, audit finding 8. The finding was overstated when I wrote
+it: I said a malformed source got committed and then flagged. It did not. Workflow steps are
+fail-fast, so a failing `check` always stopped the job before the commit step.
+
+What the old order actually cost was the error message. `split` runs first and reads
+`r.ai.rating`, so a record with no `ai` block killed it with
+`TypeError: Cannot read properties of null (reading 'rating')` and a stack trace, where
+`check` would have listed every problem in the file.
+
+The obvious fix is wrong. `check` also compares `research/` against the source, and that is
+out of step by definition at the moment this Action runs -- which is why it is running. A
+plain reorder fails on exactly the case the Action exists to handle. `check` therefore takes
+`--source-only`, and the workflow is `check --source-only`, `split`, commit, with no check
+after the split (there the comparison matches by construction).
+
+Verified by breaking one record's `ai` block: the bad source exits 1 with the problem list;
+a good source passes with and without the flag; with `research/se.json` removed the full
+check exits 1 while `--source-only` exits 0, so `split` still runs; and `split` then rewrote
+that file byte-identically. `careers-research.js` was restored from a backup and its SHA
+re-checked afterwards.
+
+- [[results-and-research]] -- two traps: why `check` cannot simply be moved above `split`,
+  and that the ordering is about diagnosis rather than safety

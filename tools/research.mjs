@@ -2,6 +2,7 @@
 //
 //   node tools/research.mjs next [N]   which careers to research next (default 20), as JSON
 //   node tools/research.mjs check      validate careers-research.js and check research/ is in step
+//                      check --source-only   validate the source only, without that comparison
 //   node tools/research.mjs split      write research/ from careers-research.js (run after editing it)
 //   node tools/research.mjs status     how many careers are researched, and how old the oldest is
 //
@@ -62,6 +63,7 @@ if (cmd === "next") {
   }));
   console.log(JSON.stringify(pick, null, 1));
 } else if (cmd === "check") {
+  const sourceOnly = process.argv.includes("--source-only");
   const problems = [];
   const today = new Date().toISOString().slice(0, 10);
   const TEXT = ["pay", "growth", "sentiment", "path", "notes"];
@@ -80,9 +82,15 @@ if (cmd === "next") {
     const extra = Object.keys(r).filter(k => ![...TEXT, "ai", "sources", "checked"].includes(k));
     if (extra.length) problems.push(`${at} unknown field(s): ${extra.join(", ")}`);
   }
-  // research/ is what the app actually fetches, so it has to match the source.
+  /* research/ is what the app actually fetches, so it has to match the source. Skipped by
+     --source-only, which the Action uses before it splits: there the answer is never useful.
+     Before a split it is "out of step" by definition -- that is why the Action is running --
+     and after one it matches by construction, so it can never catch anything either way.
+     What the Action does need is the validation above, before `split` meets a bad record and
+     dies on a stack trace instead of the problem list. */
   const dir = path.join(ROOT, "research");
-  if (!fs.existsSync(dir)) problems.push(`research/ is missing; run: node tools/research.mjs split`);
+  if (sourceOnly) { /* nothing to compare */ }
+  else if (!fs.existsSync(dir)) problems.push(`research/ is missing; run: node tools/research.mjs split`);
   else {
     const onDisk = new Set(fs.readdirSync(dir));
     const out = [];
@@ -96,7 +104,7 @@ if (cmd === "next") {
       problems.push(`research/ is out of step with careers-research.js (${out.length} to write, ${extra.length} to remove); run: node tools/research.mjs split`);
   }
   if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
-  console.log(`careers-research.js OK: ${Object.keys(research).length} careers, research/ in step`);
+  console.log(`careers-research.js OK: ${Object.keys(research).length} careers` + (sourceOnly ? "" : ", research/ in step"));
 } else if (cmd === "split") {
   const dir = path.join(ROOT, "research");
   fs.mkdirSync(dir, { recursive: true });
@@ -120,6 +128,6 @@ if (cmd === "next") {
   const dates = done.map(c => research[c.id].checked).sort();
   console.log(`${done.length} of ${careers.length} careers researched` + (dates.length ? `; oldest check ${dates[0]}, newest ${dates[dates.length - 1]}` : ""));
 } else {
-  console.error("usage: node tools/research.mjs next [N] | check | split | status");
+  console.error("usage: node tools/research.mjs next [N] | check [--source-only] | split | status");
   process.exit(2);
 }

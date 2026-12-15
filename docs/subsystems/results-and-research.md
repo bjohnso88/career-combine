@@ -7,7 +7,7 @@ sources:
   - code: index.html
   - code: tools/research.mjs
   - code: .github/workflows/split-research.yml
-verified_at: 48e703e
+verified_at: 5784c9f
 ---
 
 # The results page and the research fetch
@@ -30,6 +30,24 @@ that changes the source:
 
 The index is wanted before results are *read*, because the AI rating feeds scoring. The
 per-career files are only ever display.
+
+The Action validates the source before it splits, then commits what changed:
+`check --source-only`, `split`, commit.
+
+> ⚠️ **`check` answers two questions, and only one of them is useful to that Action.** It
+> validates `careers-research.js`, and it compares `research/` against it. The comparison is
+> worthless there in both directions: before a split it is out of step *by definition* —
+> that is why the Action is running — and after one it matches by construction. So a plain
+> "move `check` above `split`" breaks the workflow, failing on exactly the case it exists to
+> handle. `--source-only` (`tools/research.mjs:66`) skips the comparison; the Action uses it,
+> and runs nothing after the split.
+
+> ⚠️ The order matters for the error message, not for safety. Workflow steps are fail-fast,
+> so a failing `check` has always stopped the job before the commit step and a bad record was
+> never committed. What the old order cost was the *diagnosis*: `split` reads `r.ai.rating`
+> (`tools/research.mjs:114`) and dies on a `TypeError` stack trace when `ai` is missing,
+> where `check` would have listed every problem in the file. Keep validation ahead of any
+> step that assumes the data is well-formed.
 
 > ⚠️ `loadResearchIndex` resolves a failed fetch to `{}`, not to `null`, so `RESEARCH_INDEX`
 > is falsy only while the request is still in flight. Code that asks "has the index landed?"
