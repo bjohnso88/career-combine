@@ -272,9 +272,9 @@ any other branch, it commits the rebuilt file to that branch.
 
 bls.gov blocks downloads from cloud servers, so the BLS files are added by
 hand to `source-data/bls/` once a year: the OEWS national zip (wages, released
-each spring), `occupation.xlsx` (projections, released each fall), and
-optionally the OEWS state zip, which nothing fetches now (see [Local pay (removed)](#local-pay-removed)). Links are in
-`source-data/bls/README.md`.
+each spring) and `occupation.xlsx` (projections, released each fall). Links are
+in `source-data/bls/README.md`. An OEWS **state** zip is no longer used at all
+(see [Local pay (removed)](#local-pay-removed)).
 
 To build on your own computer instead: `bash tools/fetch-data.sh`, then
 `cd tools && npm ci && cd ..`, then `node tools/build-careers.mjs`.
@@ -288,12 +288,15 @@ was never added: `source-data/bls/` has only the national OEWS file, so the buil
 wages…" forever. The feature was removed rather than have the page promise something it
 could not do.
 
-`tools/build-careers.mjs` still knows how to read an OEWS **state file** and write
-`wages/<code>.json` from it, and `tools/fetch-data.sh` still checks its year. That code is
-dormant: with no state file in `source-data/bls/` it does nothing, and nothing in the app
-fetches `wages/` any more. It is kept because it is the expensive part to rewrite if local
-pay comes back. Bringing the feature back means adding the state file **and** putting the
-picker and the local-pay lookups back into `index.html`.
+The build tools no longer know about it either: the OEWS state reader and the `wages/`
+writer came out of `tools/build-careers.mjs`, and the state-zip download out of
+`tools/fetch-data.sh`, once they were generating files for nobody. An OEWS state zip in
+`source-data/bls/` is now ignored.
+
+Reviving local pay means writing both halves again — the state reader and per-state writer
+in the build (recoverable from `45192b8^`, including the physician special case and the
+scaling of hand-tuned pay by the state-to-national median ratio), and the picker and pay
+lookups in `index.html` (`48e703e^`).
 
 ## Career research
 

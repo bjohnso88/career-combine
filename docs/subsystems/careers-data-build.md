@@ -9,7 +9,7 @@ sources:
   - code: .github/workflows/build-careers.yml
   - code: source-data/bls/README.md
   - code: careers.js
-verified_at: 48e703e
+verified_at: 45192b8
 ---
 
 # The career data build
@@ -17,8 +17,7 @@ verified_at: 48e703e
 `tools/build-careers.mjs` turns public BLS and O*NET files into `careers-bls.js`: one
 career for every U.S. occupation BLS publishes an annual wage for, carrying the same keys
 as a hand-tuned career in `careers.js`, so the app scores both the same way. It also
-writes `wages/<state>.json` -- which nothing fetches any more -- and a human-readable
-`tools/build-report.md`. The app has no
+also writes a human-readable `tools/build-report.md`. The app has no
 build step; this is the only generator, and it runs monthly rather than on demand.
 
 ## Shape of the pipeline
@@ -27,11 +26,11 @@ build step; this is the only generator, and it runs monthly rather than on deman
 |---|---|---|
 | Fetch | `tools/fetch-data.sh` | Downloads O*NET and BLS files into `data/` |
 | Read | `tools/build-careers.mjs:36`, `:60` | Finds the header row in each sheet; tolerates O*NET's file renames |
-| Reduce | `:148` | One value per SOC code per O*NET element |
-| Features | `:301` | 17 raw 0-1 traits from activities, context, skills, knowledge |
-| Calibrate | `:357` | Rescales each trait to agree with `careers.js` |
-| Assemble | `:512` | One career object per occupation, then `OVERRIDES` (`:563`) |
-| Write | `:914`, `:960` | `wages/`, then `careers-bls.js` with its agreement footer |
+| Reduce | `:123` | One value per SOC code per O*NET element |
+| Features | `:261` | 17 raw 0-1 traits from activities, context, skills, knowledge |
+| Calibrate | `:323` | Rescales each trait to agree with `careers.js` |
+| Assemble | `:488` | One career object per occupation, then `OVERRIDES` (`:541`) |
+| Write | `:876` | `careers-bls.js` with its agreement footer |
 
 `careers-bls.js` is generated. Edit the generator or add an override; a hand edit is lost
 at the next rebuild.
@@ -47,25 +46,25 @@ downloads from cloud servers; a direct download is still attempted first in case
 > session: `node tools/build-careers.mjs` fails on `ENOENT data/oews` and no amount of
 > `npm ci` fixes it. Let the workflow build it instead (see below) and read the diff.
 
-> ⚠️ **The `wages/` output is dead weight: no code fetches it.** The app's state picker and
-> its local-pay lookups were removed (`48e703e`) because `source-data/bls/` has only the
-> national zip, so the build never wrote a `wages/` folder and the fetch 404'd for every
-> visitor. This build still reads an OEWS state file if one is dropped in, and
-> `tools/fetch-data.sh` still checks that it is the **same May release** as the national
-> one, but the files it writes are fetched by nothing. The code is kept because it is the
-> expensive half to rewrite; bringing local pay back needs the state file *and* new app
-> code. Until then, do not read a green build as evidence that local pay works.
+> ⚠️ **This build has no local pay, and an OEWS state file in `source-data/bls/` is
+> ignored.** It once read one and wrote `wages/<code>.json` per state. The app side went
+> first (`48e703e`), because the state file was never added and the fetch 404'd for every
+> visitor; the generator followed (`45192b8`) once it was writing for nobody. Reviving
+> local pay means writing both halves again: the state reader and `wages/` writer here
+> (recoverable from `45192b8^`, with the physician special case and the hand-tuned
+> state-to-national median scaling), and the picker and lookups in `index.html`
+> (`48e703e^`). Dropping the zip in on its own does nothing at all.
 
 ## How it reaches one number per occupation
 
 O*NET codes are SOC codes plus a suffix. `bySoc()` prefers the `.00` profile and falls
 back to the mean of the detailed profiles under that code, skipping rows O*NET marks
-"Recommend Suppress" or "Not Relevant" (`:163`). Gaps are then filled from the most
+"Recommend Suppress" or "Not Relevant" (`:141`). Gaps are then filled from the most
 specific SOC prefix that has a value, trying 6 characters then 5, 4, 3 — for `29-1240`
-that is `29-124`, `29-12`, `29-1`, `29-` (`:328`).
+that is `29-124`, `29-12`, `29-1`, `29-` (`:306`).
 
 > ⚠️ A career whose fingerprint was filled from group averages 6 or more times is tagged
-> `est: 1` (`:544`), and the app shows that. Deleting the tag does not make the data real;
+> `est: 1` (`:522`), and the app shows that. Deleting the tag does not make the data real;
 > a career with many gaps is a group average wearing an occupation's name.
 
 > ⚠️ Travel (`tr`), commission pay (`rp`) and "building your own thing" have no O*NET
@@ -99,10 +98,9 @@ survives the monthly rebuild. Each entry carries its reason and the date it was 
 > explicit `ease` is kept as written. Set the label only when the computed one is wrong for
 > a reason the levels cannot express.
 
-> ⚠️ Careers with a `pay` override are **left out of `wages/` entirely**: the override
-> exists because the published percentiles are wrong for that occupation, and they are
-> wrong per state too. This only matters if local pay is ever revived -- see the trap
-> above on `wages/` being fetched by nothing.
+> ⚠️ A `pay` override exists because the published percentiles are wrong for that
+> occupation. If local pay is ever revived, those careers must be left out of the per-state
+> output again: percentiles wrong nationally are wrong per state too.
 
 ## Pay points
 

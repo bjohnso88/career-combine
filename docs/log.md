@@ -145,3 +145,29 @@ script into the served page), dead `state.rankDraft` and `LOCAL.tried` (#6, and 
 now gone so only `rankDraft` remains), `groupMean`'s dead filter (#7), validator ordering in
 `.github/workflows/split-research.yml` (#8), duplicate throwaway servers (#9), career data blocking first
 paint (#10), duplicated `TOPK` (#11).
+
+## 2026-12-15 -- the wages generator is gone too
+
+Branch `remove/wages-generator`, following `48e703e`. The build was still writing
+`wages/<code>.json` for a feature the app no longer has, and `tools/fetch-data.sh` was
+still hunting an OEWS state zip to write it from. 104 lines, all deletion.
+
+Out of `tools/build-careers.mjs`: the `AREA_TITLE` state-wages reader, the `US_STATES`
+table, and the whole per-state write block -- percentile output, the physician special
+case, the hand-tuned pay scaling by state-to-national median ratio, its per-state index file, and the
+stale-file sweep. Out of `tools/fetch-data.sh`: the state-zip download and its
+same-May-release year check. `HAND` and `payPoint` stay; the national build uses them.
+
+Kept for exactly one commit before being judged dead weight, which was the right call in
+the end: keeping an expensive generator is only worth it while something reads it.
+
+Verified without being able to run the build (no `data/oews` on this machine, as
+[[careers-data-build]] records): both files parse, no reference to `stateWages`,
+`US_STATES`, `wagesDir`, `state_zip`, `state_xlsx` or `got_state` survives, and the build
+fails at the identical line with the identical `ENOENT data/oews` as before the deletion.
+The first real exercise is the next monthly data build.
+
+- [[careers-data-build]] -- the trap rewritten: a state zip in `source-data/bls/` is now
+  ignored outright, and reviving local pay needs both halves written again, with the
+  commits to recover each from. Eleven line citations in the page were re-pointed, since
+  deleting 83 lines moved every stage of the pipeline table.

@@ -4,8 +4,9 @@ bls.gov blocks downloads from cloud servers, so the BLS files the career list is
 
 - `oesm25nat.zip` — OEWS national wages. https://www.bls.gov/oes/tables.htm → National → XLS
 - `occupation.xlsx` — Employment Projections. https://www.bls.gov/emp/ind-occ-matrix/occupation.xlsx
-- `oesm25st.zip` — **optional, for local pay.** OEWS wages by state, from the same page and the
-  same May release: https://www.bls.gov/oes/tables.htm → State → XLS. With it, the build writes
-  `wages/<state>.json` and a visitor who picks a state sees that state's pay instead of national
-  pay. Without it there is no `wages/` folder, the app's fetch returns nothing, and everyone sees
-  national pay — nothing breaks. The year has to match the national file.
+
+There is **no state file here, and nothing would read one.** An `oesm25st.zip` used to be
+optional here, for per-state pay. That feature is gone: the app side in `48e703e` and the
+build's state reader and `wages/` writer in `45192b8`. Dropping a state zip in does nothing
+now — reviving local pay means restoring both halves first (see the README's "Local pay
+(removed)").

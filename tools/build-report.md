@@ -1,9 +1,8 @@
 # Career data build report
 
-Built from OEWS May 2025 and O*NET db_31_0_excel.zip.
+Built from OEWS May 2025 and O*NET db_31_1_excel.zip.
 
 OEWS (May 2025): 825 detailed occupations with annual wages
-- No OEWS state wage file in data/oews, so no local pay is built (see README, "Local pay")
 Employment Projections: 831 occupations
 - long hours: 716 occupations have a "more than 40 hours" share
 
