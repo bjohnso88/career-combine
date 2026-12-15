@@ -4,6 +4,16 @@
 # and writes tools/.calibrate-ranks.json so two runs can be diffed.
 # Ideal-respondent calibration: for each career, answer every question the way a perfect fit would,
 # then see where that career ranks.
+#
+# READ THE BAND COLUMNS, NOT THE RANK. Fit is a rounded percentage and whole families of careers
+# ask the same things of a person, so they tie: the construction trades routinely share one score.
+# A career one point off the lead can therefore sit at "rank 45" behind 44 careers tied at the top,
+# and a one-point gain moves it tens of places without anything meaningful having changed. So this
+# tool also reports, per career:
+#   fit   its own fit percentage, and top, the best fit in that run
+#   gap   top - fit: how far off the lead it actually is, in points
+#   band  how many DISTINCT fit scores beat it, plus one. band 1 = tied for the best score.
+# Band and gap are stable under ties; rank is not. Rank is still printed so older runs compare.
 # Job security is answered "not a factor" (s_secure 0) on purpose: the outlook tilt is about BLS
 # growth, openings and AI exposure, not about whether the work suits you, and a perfect fit for a
 # shrinking occupation should still rank it first here. personas.py covers the outlook path.
@@ -45,21 +55,37 @@ with sync_playwright() as p:
           else if(it.t==="rank"){A[it.id]=VALUES.map(v=>v[0])}
         }};
       const sample=C.filter((c,i)=>!c.gen||i%nth===0);const out=[];const wins={};
-      for(const c of sample){answer(c);const {scored}=analyze();const rank=scored.findIndex(s=>s.car===c)+1;wins[scored[0].car.n]=(wins[scored[0].car.n]||0)+1;
-        out.push({n:c.n,gen:!!c.gen,rank,top:scored[0].car.n})}
+      for(const c of sample){answer(c);const {scored}=analyze();const i=scored.findIndex(s=>s.car===c);const rank=i+1;
+        wins[scored[0].car.n]=(wins[scored[0].car.n]||0)+1;
+        // Band and gap: stable where rank is not, because fit ties in large blocks.
+        const fits=scored.map(s=>s.fit), fit=fits[i], topFit=fits[0];
+        const better=new Set(); for(const f of fits) if(f>fit) better.add(f);
+        out.push({n:c.n,gen:!!c.gen,rank,top:scored[0].car.n,
+                  fit,topFit,gap:topFit-fit,band:better.size+1,tied:fits.filter(f=>f===fit).length})}
       return {out,wins:Object.entries(wins).sort((a,b)=>b[1]-a[1]).slice(0,8)}}""",nth)
     b.close()
 httpd.shutdown()
 out=r["out"]
+print("band = how many distinct fit scores beat a career, +1. band 1 = tied for the best score.")
+print("Judge a change on the band columns; rank moves on ties alone.\n")
 for g in (False,True):
-    rs=[x["rank"] for x in out if x["gen"]==g]
-    print(("generated" if g else "hand-tuned").ljust(10),len(rs),"| median rank",st.median(rs),"| #1:",sum(x==1 for x in rs),"| top10:",sum(x<=10 for x in rs),"| top50:",sum(x<=50 for x in rs))
+    xs=[x for x in out if x["gen"]==g]
+    if not xs: continue
+    bands=[x["band"] for x in xs]; gaps=[x["gap"] for x in xs]; rs=[x["rank"] for x in xs]
+    print(("generated" if g else "hand-tuned").ljust(10),len(xs),
+          "| band 1:",sum(b==1 for b in bands),"| band<=3:",sum(b<=3 for b in bands),
+          "| median band",st.median(bands),"| median gap",st.median(gaps),"pts",
+          "| (rank #1:",str(sum(x==1 for x in rs))+", median rank",str(st.median(rs))+", top10:",str(sum(x<=10 for x in rs))+")")
 print("most frequent #1:",r["wins"])
-print("worst:",[(x["rank"],x["n"][:40]) for x in sorted(out,key=lambda x:-x["rank"])[:12]])
+# Worst = furthest off the lead in points, which ties cannot fake.
+print("furthest off the lead:",[(str(x["gap"])+"pts b"+str(x["band"]),x["n"][:36]) for x in sorted(out,key=lambda x:(-x["gap"],-x["band"]))[:12]])
 if verbose:
     print()
-    for x in sorted(out,key=lambda x:(-x["rank"],x["n"])):
-        print(str(x["rank"]).rjust(4),"gen " if x["gen"] else "hand",x["n"],"| top:",x["top"])
+    print("band  gap  fit  rank  tied  career")
+    for x in sorted(out,key=lambda x:(-x["band"],-x["gap"],x["n"])):
+        print(str(x["band"]).rjust(4),str(x["gap"]).rjust(4),str(x["fit"]).rjust(4),str(x["rank"]).rjust(5),
+              str(x["tied"]).rjust(5),"  ","gen " if x["gen"] else "hand",x["n"],"| top:",x["top"])
     dump=os.path.join(os.path.dirname(os.path.abspath(__file__)),".calibrate-ranks.json")
-    json.dump({x["n"]:x["rank"] for x in out},open(dump,"w"),indent=0,sort_keys=True)
-    print("\nranks written to",dump)
+    json.dump({x["n"]:{k:x[k] for k in ("band","gap","fit","rank","tied")} for x in out},
+              open(dump,"w"),indent=0,sort_keys=True)
+    print("\nper-career band/gap/fit/rank written to",dump)
