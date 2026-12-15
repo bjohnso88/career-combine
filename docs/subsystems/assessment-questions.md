@@ -6,7 +6,7 @@ updated: 2026-12-15
 sources:
   - code: index.html
   - code: README.md
-verified_at: 1b9a7e6
+verified_at: ee1c760
 ---
 
 # Assessment questions and scoring
@@ -27,10 +27,10 @@ build step: editing the array edits the app.
 | `TF` | true/false gut calls | `index.html:353` |
 | `AB` | this-or-that forced choices | `index.html:369` |
 | `SJT` | situational scenarios, worded per field | `index.html:379` |
-| `PATHQ` | career-path questions | `index.html:1037` |
+| `PATHQ` | career-path questions | `index.html:1043` |
 | `FIELDQ` | per-field questions and their directions | `index.html:480` |
 
-`PAGES` (`index.html:1060`) assembles them into the pages the person walks through.
+`PAGES` (`index.html:1066`) assembles them into the pages the person walks through.
 Question counts quoted in `README.md` are hand-written and do not update themselves.
 
 ## Dimensions
@@ -42,7 +42,7 @@ and `pat` (patience for a longer path). A career carries the same keys as demand
 and fit is the similarity between the two. The legend is at the top of the script block.
 
 Interests and personality feed dimensions too, with modest weights, around
-`index.html:1262`. RIASEC letters are averaged per letter (`mean(ri[k])`), so the six
+`index.html:1268`. RIASEC letters are averaged per letter (`mean(ri[k])`), so the six
 letters do not need equal item counts.
 
 > ⚠️ A dimension is only as strong as the number of questions feeding it. Removing the
@@ -79,29 +79,41 @@ slider default so the question reads the same when the slider is untouched.
 ## Field questions and directions
 
 A `FIELDQ` option is `[label, work-style effects, direction points, career-fit nudges]`.
-`fieldDirs()` (`index.html:1026`) sums the direction points and divides by the largest,
+`fieldDirs()` (`index.html:1032`) sums the direction points and divides by the largest,
 so directions compete with each other.
 
 > ⚠️ A direction that no option awards a large weight to can never be anyone's top
 > result, however well it is written. Sports "Talent, agents & management" sat at 0.5
-> points against a 3.5-point field and was unreachable. After adding or removing any
-> `FIELDQ` option, check that every direction in that field can still out-score the
-> others.
+> points against a 3.5-point field and was unreachable. Six more directions were in the
+> same state — legal "ops", education "sped" and "coach", tech "sup", service "events"
+> and gov "regs" — each reachable only as a by-product of options aimed elsewhere, so
+> their own best total fell short of another direction's. Each was fixed by adding an
+> option that awards it 2 points directly, not by re-weighting the existing ones.
 
 > ⚠️ Removing an option can strand a direction that depended on it. Rewriting trades
 > `tr2` took away the only large `lead` award outside `tr3` and broke "Supervision &
 > estimating" — a direction the edit was not about.
 
+> ⚠️ Neither calibration tool ever answers a `FIELDQ` question: both answer as the
+> `general` field, which has no field section, so a broken direction or an unresolved
+> `{token}` changes nothing a calibration run can see. A `FIELDQ` edit that reports "0
+> careers changed" has been checked only for side effects. Reachability and token
+> wording are covered by a separate tool — see [[calibration-checks]].
+
+The fourth element of an option, the career-fit nudges, is keyed by career id from
+`careers.js`. A key with no matching career is silently ignored; the option still scores
+its direction, so the nudge simply never happens.
+
 ## Sliders
 
 > ⚠️ `s_school` drives two things that must move together: the `SCHOOL` label array, the
-> slider's `max`, its `ev` divisor, **and** the education ceiling at `index.html:1297`,
+> slider's `max`, its `ev` divisor, **and** the education ceiling at `index.html:1304`,
 > which maps the slider onto the career `edu` scale (0 none, 1 cert/associate,
 > 2 bachelor's, 3 graduate). Adding a notch without touching the ceiling silently lets
 > people through to degrees they said they would not do, or blocks ones they would.
 
 > ⚠️ `SLIDERS` is split by position, not by id: the Values page takes `SLIDERS[0]`,
-> `[1]` and `[2]` and the work-style page takes `SLIDERS.slice(3)` (`index.html:1067`).
+> `[1]` and `[2]` and the work-style page takes `SLIDERS.slice(3)` (`index.html:1074`).
 > Inserting a slider anywhere in the first four entries moves a different one onto the
 > wrong page, and the app still renders. `s_secure` belongs on the Values page, so it
 > sits third; adding another there means widening the slice.
@@ -115,12 +127,12 @@ so directions compete with each other.
 
 Two scoring terms do not come from a question at all.
 
-`outlookOf()` (`index.html:1326`) blends the career's BLS growth, its annual openings per
+`outlookOf()` (`index.html:1332`) blends the career's BLS growth, its annual openings per
 worker and its AI-exposure rating into one 0-1 value, and `scoreCareer` moves the total by
 up to ±8 points, scaled by `s_secure`. Careers missing a term are scored on the terms they
 have, so a career with no research still gets an outlook from growth and openings.
 
-`trustOf()` (`index.html:1216`) scales a generated career's work-style trait by how well
+`trustOf()` (`index.html:1222`) scales a generated career's work-style trait by how well
 that trait agrees with the 46 hand-tuned careers. The correlations come from the build, as
 the `CAREERS_BLS_AGREEMENT` footer of `careers-bls.js`; anything under r=0.3 is scaled
 down in proportion.
@@ -133,7 +145,7 @@ down in proportion.
 
 ## Values
 
-The ranking feeds dimensions at `index.html:1273`, by rank position.
+The ranking feeds dimensions at `index.html:1279`, by rank position.
 
 > ⚠️ Adding an entry to `VALUES` does nothing until it also gets a line there. The
 > question will show it, the summary will list it, and it will change no score.
@@ -143,7 +155,7 @@ The ranking feeds dimensions at `index.html:1273`, by rank position.
 
 ## Check-in
 
-The state select (`index.html:1559`) is optional and changes no score by itself: picking
+The state select (`index.html:1567`) is optional and changes no score by itself: picking
 one loads `wages/<code>.json` and swaps which pay numbers the scoring and the cards use.
 With no state, or no file for that state, national pay is used.
 

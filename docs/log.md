@@ -37,3 +37,17 @@ the areas they already cover:
 Uncovered areas this work touched and that still have no page: the O*NET/OEWS build in
 `tools/build-careers.mjs` (subject rules, trait calibration, the `wages/` writer) and the
 `research/` split. Worth a page each when work next goes there.
+
+## 2026-12-15 -- unreachable field directions, and a calibration metric that survives ties
+
+Branch `claude/sharp-hypatia-69p0li`. Two findings from the question work, both about
+checks that could not see what they were meant to check. Six `FIELDQ` directions were
+unwinnable; calibration ranks moved tens of places on one-point fit changes. Existing
+pages updated, plus a new dev tool they now point at:
+
+- [[assessment-questions]] -- the six unwinnable directions and how they were fixed, the
+  fact that neither calibration tool ever answers a `FIELDQ` question, and what happens
+  to a career-fit nudge whose key matches no career
+- [[calibration-checks]] -- `band` and `gap` as the columns to judge a change on, the new
+  `tools/check-directions.mjs`, the changed shape of `.calibrate-ranks.json`, and why
+  that tool loads Playwright through `createRequire`
