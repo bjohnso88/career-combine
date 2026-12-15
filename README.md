@@ -21,7 +21,7 @@ drills and the results come from your answers.
 | Personality | 30 statements | Big Five traits, using public-domain IPIP items |
 | Values | Ranking of 9 + 3 sliders | What matters most, how much job security matters, and your pay floor and 5-year pay target (both shown with a rough hourly equivalent) |
 | Work style | 7 sliders | Travel, coding, commission, hours, remote vs. on-site, people time, more school (up to a graduate degree) |
-| True/false | 14 | Quick gut calls on work preferences |
+| True/false | 13 | Quick gut calls on work preferences |
 | This or that | 6 | Forced choices between two kinds of work |
 | Scenarios | 11 | What you'd actually do in real work situations, worded for your field |
 | Your path | 7 | Where you are now, why you're looking, what's in the way, and how long you could take a pay cut |
