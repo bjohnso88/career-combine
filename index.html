@@ -1453,7 +1453,26 @@ function scoreCareer(car,P){
 const LS_KEY="careerCombine.v2";
 const blankProfile=()=>({name:"",stage:"",years:"",edu:"",job:"",industry:"",target:"",resume:"",auto:[],manual:[],off:[],field:"",fieldOther:"",state:""});
 let state={answers:{},page:-1,profile:blankProfile()};
-try{const s=localStorage.getItem(LS_KEY);if(s){const o=JSON.parse(s);if(o&&o.answers){state=o;state.profile=Object.assign(blankProfile(),o.profile||{})}}}catch(e){}
+/* Saved answers can come from another build of this page: this browser's storage from before an
+   update, or a backup pasted in from another device. The values ranking is the only answer stored
+   as keys, and three places turn a key back into its label, so a key this build doesn't have would
+   throw in the middle of drawing the page — leaving it stuck, with the bad answers already saved
+   and the "Start over" button out of reach. Fix the ranking on the way in instead: keep the order
+   of the values this build still has, put any it doesn't recognise at the bottom, and treat a
+   ranking with nothing recognisable as unanswered. */
+function cleanAnswers(a){
+  const o=a&&a.rank_values;
+  if(Array.isArray(o)){
+    const keys=VALUES.map(v=>v[0]), kept=o.filter(k=>keys.includes(k));
+    a.rank_values=kept.length?[...kept,...keys.filter(k=>!kept.includes(k))]:null;
+  }
+  return a;
+}
+try{const s=localStorage.getItem(LS_KEY);if(s){const o=JSON.parse(s);if(o&&o.answers){state=o;state.answers=cleanAnswers(o.answers);state.profile=Object.assign(blankProfile(),o.profile||{});
+  // Same reason: a saved page number from a build with more sections would land past the end of
+  // PAGES and throw before anything is drawn. -1 is the start page, 99 the results.
+  if(!(state.page===-1||state.page===99||(state.page>=0&&state.page<PAGES.length)))state.page=-1;
+}}}catch(e){}
 // Text boxes (notes and open-ended answers) don't change the score, so they only write storage.
 // Rebuilding the header and live bar while someone types made phones jump the page around.
 function saveQuiet(){try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}}
@@ -2181,7 +2200,10 @@ app.addEventListener("click",e=>{
   if(act==="print"){window.print();return}
   if(act==="pdf"){downloadPdf(b);return}
   if(act==="copybackup"){copyText(JSON.stringify({v:2,answers:state.answers,profile:state.profile}),"Backup copied");return}
-  if(act==="restore"){try{const o=JSON.parse(document.getElementById("in-backup").value);if(!o||!o.answers)throw 0;state.answers=o.answers;state.profile=Object.assign(blankProfile(),o.profile||{});save();toast("Answers restored");render()}catch(err){toast("That doesn't look like a backup. Paste the full text you copied.")}return}
+  if(act==="restore"){try{const o=JSON.parse(document.getElementById("in-backup").value);if(!o||!o.answers)throw 0;state.answers=cleanAnswers(o.answers);state.profile=Object.assign(blankProfile(),o.profile||{});
+    // Draw before saving: if a backup from another build still can't be drawn, nothing has been
+    // written to storage, so reloading the page gets the visitor back to their own answers.
+    render();save();toast("Answers restored")}catch(err){toast("That doesn't look like a backup. Paste the full text you copied.")}return}
   if(act==="reset"){document.getElementById("resetconfirm").hidden=false;return}
   if(act==="resetyes"){state={answers:{},page:-1,profile:blankProfile()};save();render();toast("Everything erased");return}
 });
