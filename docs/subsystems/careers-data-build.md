@@ -9,7 +9,7 @@ sources:
   - code: .github/workflows/build-careers.yml
   - code: source-data/bls/README.md
   - code: careers.js
-verified_at: 45192b8
+verified_at: a5d8625
 ---
 
 # The career data build
@@ -121,7 +121,18 @@ the exact source files to a force-pushed `career-data` branch, excluding files o
 > ⚠️ On `main` the workflow never commits to `main`: a changed result goes to
 > `data-refresh/<date>` with a pull request. On **any other branch it commits the rebuilt
 > `careers-bls.js` straight to that branch**, so a branch that only touched `tools/` can
-> gain a data commit you did not write. Fetch before pushing again.
+> gain a data commit you did not write. Fetch before pushing again, and re-read a pull
+> request's commit list just before merging it, not only when opening it: `ebe3da3` merged
+> an O*NET rebuild of 19 careers that arrived after the description was written.
+
+> ⚠️ **A push made with `github.token` starts no workflows**, because GitHub stops a run
+> from triggering itself. Nothing this workflow commits is checked by the `pull_request`
+> trigger, and neither is the pull request it opens on `main`, even though `careers-bls.js`
+> is in `.github/workflows/check-scoring.yml`'s paths. Its last step therefore dispatches `.github/workflows/check-scoring.yml`
+> against whichever branch it pushed to (`a5d8625`), which needs `actions: write`. That is a
+> dispatched run under Actions, **not** a check on the pull request, so nothing blocks a bad
+> data refresh from being merged — read the run before merging one. Making it a required
+> check would mean pushing with a personal access token instead.
 
 > ⚠️ The build step installs `tools/` dependencies with `npm ci` on every run, which is
 > why a browser-driving dev tool must not be added to `tools/package.json` —
