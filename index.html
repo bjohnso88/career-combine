@@ -1910,11 +1910,17 @@ function renderResults(){
     '<p><b>Limits.</b> This is a short self-report tool, not a validated assessment. Career profiles are estimates, and how you feel today shifts answers. Use the top 5–10 as a shortlist to test against real job postings and conversations, not as a verdict.</p></div></details></div>';
   h+='<div class="nav"><button class="btn ghost" data-go="'+(PAGES.length-1)+'">← Back to questions</button><button class="btn" data-go="-1">Backup & settings</button></div>';
   app.innerHTML=h; updateHeader();
-  // The AI ratings in the index move the fit scores, so the first time it lands, draw again.
-  loadResearchIndex().then(()=>{
-    if(!researchRedrawn){researchRedrawn=true;renderResults();return}
-    fillResearch();
-  });
+  /* research/index.json carries the AI exposure ratings, which feed the outlook part of the
+     score. It is 4 KB and is started at page load, so by the time anyone finishes the questions
+     it has normally arrived and the draw above already used it — which is the common case, and
+     it needs no second draw. Draw again only when the index is still missing *and* outlook can
+     actually move this person's scores, which needs job security to have been answered. Once it
+     lands RESEARCH_INDEX is set, so the redraw falls through to fillResearch and stops. */
+  if(!RESEARCH_INDEX&&P.secure!=null){
+    loadResearchIndex().then(()=>{if(state.page===99)renderResults()});
+    return;
+  }
+  fillResearch();
 }
 function dirsPanel(){
   const d=fieldDirs(); if(!d)return '';
@@ -2000,7 +2006,6 @@ function loadResearch(id){
     .then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{if(j)CAREER_RESEARCH[id]=j;return j}));
 }
 /* Fill in the "Deeper look" section of every card on screen, each from its own small file. */
-let researchRedrawn=false;
 function fillResearch(){
   loadResearchIndex().then(()=>{
     for(const el of app.querySelectorAll("[data-rid]")){
