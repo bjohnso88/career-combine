@@ -95,6 +95,28 @@ for (const row of readSheetFile(path.join(oewsDir, oewsFile), [/^OCC_CODE$/i, /^
 }
 log(`OEWS (${OEWS_YEAR || oewsFile}): ${Object.keys(oews).length} detailed occupations with annual wages`);
 
+/* ---------------- BLS: wages by state (OEWS state file, optional) ----------------
+   Same OEWS release as the national file, one row per state per occupation. Without it the app
+   simply has no local pay and every visitor sees national numbers; see README, "Local pay". */
+const stateFile = fs.readdirSync(oewsDir).find(f => /^state.*\.xlsx$/i.test(f));
+const stateWages = {};   // state name -> soc -> percentiles, same shape as oews[soc].p
+if (stateFile) {
+  for (const row of readSheetFile(path.join(oewsDir, stateFile), [/^OCC_CODE$/i, /^A_MEDIAN$/i])) {
+    const grp = String(col(row, /^O_GROUP$|^OCC_GROUP$/i) || "").toLowerCase();
+    const code = String(col(row, /^OCC_CODE$/i) || "");
+    if (grp && grp !== "detailed") continue;
+    if (!/^\d\d-\d{4}$/.test(code) || code.endsWith("0000")) continue;
+    // AREA_TITLE is the state (or territory) name; the national file has no such column.
+    const area = String(col(row, /^AREA_TITLE$/i) || "").trim();
+    if (!area) continue;
+    const w = k => wage(col(row, new RegExp("^" + k + "$", "i")));
+    const p = { p10: w("A_PCT10"), p25: w("A_PCT25"), med: w("A_MEDIAN"), p75: w("A_PCT75"), p90: w("A_PCT90") };
+    if (p.med.k == null && !p.med.top) continue;
+    (stateWages[area] ??= {})[code] = p;
+  }
+  log(`OEWS by state: ${Object.keys(stateWages).length} states/territories`);
+} else log("- No OEWS state wage file in data/oews, so no local pay is built (see README, \"Local pay\")");
+
 /* ---------------- BLS: Employment Projections (optional) ---------------- */
 const ep = {};
 const epFile = path.join(DATA, "ep-occupation.xlsx");
@@ -871,6 +893,67 @@ for (const c of careers) {
   }
   if (ov.stepNote) c.step = (c.step ? c.step + " " : "") + ov.stepNote;
   log(`- override ${c.bls.soc} ${c.n}: ${JSON.stringify({ pay: c.pay, edu: c.edu, ease: c.ease, ...(ov.wlb ? { wlb: c.wlb } : {}), ...(ov.titles ? { titles: c.titles } : {}), ...(ov.sk ? { sk: c.sk } : {}), ...(ov.sub ? { sub: c.sub } : {}), ...(ov.d ? { d: ov.d, trv: c.trv, wlb: c.wlb } : {}), ...(ov.stepNote ? { step: c.step } : {}) })}`);
+}
+
+/* ---------------- write: local pay, one small file per state ----------------
+   wages/<code>.json holds, per career id, the three pay points the cards show plus the five BLS
+   percentiles, all in thousands. About 25 KB a state, fetched only when someone picks one.
+   Generated careers use their state's own percentiles, with the same formula as the national
+   numbers. Hand-tuned careers' pay is a judgment call rather than a BLS figure, so it is scaled
+   by the state-to-national ratio of the median for the BLS job behind it instead of replaced.
+   Careers whose national pay is a reviewed override (see OVERRIDES) are left out: the override
+   exists because the published percentiles are wrong for them, and they're wrong per state too. */
+const US_STATES = {AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",
+  DE:"Delaware",DC:"District of Columbia",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",
+  IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",
+  MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",
+  NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",
+  OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",
+  UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming",PR:"Puerto Rico",
+  VI:"U.S. Virgin Islands",GU:"Guam"};
+const wagesDir = path.join(ROOT, "wages");
+if (Object.keys(stateWages).length) {
+  fs.mkdirSync(wagesDir, { recursive: true });
+  const overridden = new Set(Object.entries(OVERRIDES).filter(([, o]) => o.pay).map(([soc]) => soc));
+  const kept = {};
+  for (const [code, name] of Object.entries(US_STATES)) {
+    const sw = stateWages[name];
+    if (!sw) continue;
+    const out = {};
+    for (const c of careers) {
+      const soc = c.bls.soc;
+      if (overridden.has(soc) || !sw[soc]) continue;
+      const p = sw[soc];
+      const physician = /^29-12[1-4]\d$/.test(soc);
+      const pay = physician
+        ? [payPoint(p.med), payPoint(p.med, p.p75), payPoint(p.p75, p.p90)]
+        : [payPoint(p.p10, p.p25), payPoint(p.med), payPoint(p.p75, p.p90)];
+      if (pay.some(x => x == null)) continue;
+      const pcts = ["p10", "p25", "med", "p75", "p90"].map(k => p[k].top ? TOP : p[k].k == null ? null : Math.round(p[k].k));
+      out[c.id] = [...pay, ...pcts];
+    }
+    // Hand-tuned careers: scale their judged pay by this state's median against the national one.
+    for (const h of HAND) {
+      const soc = (h.soc || []).find(x => sw[x] && oews[x]);
+      if (!soc) continue;
+      const here = sw[soc].med.top ? TOP : sw[soc].med.k;
+      const nat = oews[soc].p.med.top ? TOP : oews[soc].p.med.k;
+      if (here == null || nat == null || !nat) continue;
+      const ratio = here / nat;
+      if (!(ratio > .4 && ratio < 2.5)) continue;   // a ratio outside that is a data problem, not a place
+      const p = sw[soc];
+      out[h.id] = [...h.pay.map(v => Math.round(v * ratio)),
+        ...["p10", "p25", "med", "p75", "p90"].map(k => p[k].top ? TOP : p[k].k == null ? null : Math.round(p[k].k))];
+    }
+    fs.writeFileSync(path.join(wagesDir, code + ".json"), JSON.stringify(out));
+    kept[code] = name;
+  }
+  fs.writeFileSync(path.join(wagesDir, "index.json"), JSON.stringify({ year: OEWS_YEAR, states: kept }));
+  // Anything left behind from an older release would be served as if it were current.
+  for (const f of fs.readdirSync(wagesDir)) if (f !== "index.json" && !kept[f.replace(/\.json$/, "")]) fs.unlinkSync(path.join(wagesDir, f));
+  log(`\n## Local pay\n- wages/: ${Object.keys(kept).length} states, ${Object.keys(JSON.parse(fs.readFileSync(path.join(wagesDir, Object.keys(kept)[0] + ".json")))).length} careers in the first one`);
+} else if (fs.existsSync(wagesDir)) {
+  log("- kept the existing wages/ folder: this build had no OEWS state file to rebuild it from");
 }
 
 /* ---------------- write ---------------- */

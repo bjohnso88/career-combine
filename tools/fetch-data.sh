@@ -4,6 +4,8 @@
 #     https://www.onetcenter.org/database.html  (CC BY 4.0, U.S. Department of Labor)
 #   - BLS OEWS national wages: pay percentiles and employment for every occupation.
 #     https://www.bls.gov/oes/tables.htm
+#   - BLS OEWS state wages (optional): the same percentiles for each state, for local pay.
+#     Same page, "State" instead of "National".
 #   - BLS Employment Projections: growth, openings, and typical education.
 #     https://www.bls.gov/emp/tables/occupational-projections-and-characteristics.htm
 # Run from the repo root: bash tools/fetch-data.sh
@@ -45,6 +47,8 @@ rm onet.zip
 # --- BLS files. bls.gov blocks downloads from cloud servers (including GitHub's), so these
 # usually come from source-data/bls/ in the repo, where they're added by hand once a year:
 #   - OEWS national zip (e.g. oesm24nat.zip): https://www.bls.gov/oes/tables.htm → "National" → XLS
+#   - OEWS state zip (e.g. oesm24st.zip), optional: same page → "State" → XLS. Without it the
+#     build makes no wages/ folder and every visitor sees national pay.
 #   - Employment Projections: https://www.bls.gov/emp/ind-occ-matrix/occupation.xlsx
 # A direct download is still tried first, in case it works from where this runs.
 BLS_IN="../source-data/bls"
@@ -62,6 +66,24 @@ elif [ -z "$got" ] && [ -n "$oews_xlsx" ]; then
 fi
 if [ -n "$got" ]; then echo "May $got" > oews/VERSION.txt; note "OEWS: May $got"
 else note "No BLS OEWS wage file. Add one to source-data/bls/ (see README) to build careers."; fi
+
+# --- OEWS by state (optional: local pay). Must be the same May release as the national file,
+# or a visitor's state numbers would come from a different year than everything else.
+state_zip=$(ls "$BLS_IN"/oesm*st.zip 2>/dev/null | sort -V | tail -1 || true)
+state_xlsx=$(ls "$BLS_IN"/state_M*_dl.xlsx 2>/dev/null | sort -V | tail -1 || true)
+got_state=""
+if [ -n "$got" ]; then
+  yy="${got#20}"
+  if get "https://www.bls.gov/oes/special-requests/oesm${yy}st.zip" oews-state.zip; then
+    unzip -q -j -o oews-state.zip -d oews; rm oews-state.zip; got_state="download"
+  elif [ -n "$state_zip" ] && [ "$(basename "$state_zip" | grep -oE '[0-9]{2}' | head -1)" = "$yy" ]; then
+    unzip -q -j -o "$state_zip" -d oews; got_state="source-data"
+  elif [ -n "$state_xlsx" ] && [ "$(basename "$state_xlsx" | grep -oE '20[0-9]{2}' | head -1)" = "$got" ]; then
+    cp "$state_xlsx" oews/; got_state="source-data"
+  fi
+fi
+if [ -n "$got_state" ]; then note "OEWS by state: May $got (from $got_state)"
+else note "No OEWS state wage file for May ${got:-?}. Local pay is skipped; add oesm${got#20}st.zip to source-data/bls/ (see README, \"Local pay\")."; fi
 
 # --- BLS Employment Projections (optional: growth, openings, education)
 get "https://www.bls.gov/emp/ind-occ-matrix/occupation.xlsx" ep-occupation.xlsx \
