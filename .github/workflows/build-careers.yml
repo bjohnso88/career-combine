@@ -73,6 +73,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add careers-bls.js tools/build-report.md
+          # wages/ exists only when the optional OEWS state file is in source-data/bls.
+          # Stage it when the build wrote it, and stage its removal if it was dropped.
+          if [ -d wages ] || git ls-files --error-unmatch wages >/dev/null 2>&1; then git add -A wages; fi
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           if [ "$GITHUB_REF_NAME" != "main" ]; then
             git commit -m "Rebuild careers-bls.js from latest BLS and O*NET data"
