@@ -15,11 +15,11 @@ drills and the results come from your answers.
 
 | Section | Questions | What it measures |
 | --- | --- | --- |
-| Check-in | Resume + basics | Skills found on your resume, experience, education, and the field you work in |
+| Check-in | Resume + basics | Skills found on your resume, experience, education, the field you work in, and optionally the state whose pay you want to see |
 | Interests | 30 activities, each rated twice | How much you'd **enjoy** each kind of work and how **good** you are at it now (Holland RIASEC) |
 | What you'd work with | Pick any of 22 | Subjects you'd enjoy working with (animals, food, machines, kids, money…). Only lifts careers that match |
 | Personality | 30 statements | Big Five traits, using public-domain IPIP items |
-| Values | Ranking of 9 + 2 sliders | What matters most, plus your pay floor and 5-year pay target (both shown with a rough hourly equivalent) |
+| Values | Ranking of 9 + 3 sliders | What matters most, how much job security matters, and your pay floor and 5-year pay target (both shown with a rough hourly equivalent) |
 | Work style | 7 sliders | Travel, coding, commission, hours, remote vs. on-site, people time, more school (up to a graduate degree) |
 | True/false | 13 | Quick gut calls on work preferences |
 | This or that | 6 | Forced choices between two kinds of work |
@@ -38,7 +38,15 @@ current field. Rating things outside your world is how the tool rules careers ou
   job titles to search for, a first move, and official BLS numbers (median pay,
   pay range, how many people do the job, projected growth) with links.
 - **Look up any career:** a search box shows where any job lands for you, even
-  if it isn't in your top 10.
+  if it isn't in your top 10. It handles plurals and everyday words for jobs
+  ("cop", "programmer", "trucker", "shrink"), so you don't have to know the
+  official title.
+- **One card per family:** when several BLS variants of the same occupation
+  (Cooks, Special Education Teachers) would fill the top 10, they're folded into
+  one card that lists the variants, so you see ten different ideas rather than
+  the same job five times. Search still finds every variant.
+- **A warning when it's close:** if the top ten are within a few points of each
+  other, the page says so, because at that spread the order isn't meaningful.
 - **Within your field:** if you picked a field, which corner of it suits you
   (for example family law vs. corporate vs. legal ops).
 - **Your profile:** interest code, Big Five, an "enjoy vs. good at" breakdown,
@@ -55,12 +63,30 @@ is read on the visitor's device, and answers are saved in that browser's
 `localStorage` so people can stop and come back. A backup/restore option on the
 start page moves answers between devices.
 
-The only outside requests are Google Fonts, plus libraries loaded from jsDelivr
-only when they're needed: [pdf.js](https://github.com/mozilla/pdf.js) and
-[mammoth](https://github.com/mwilliamson/mammoth.js) to read an uploaded PDF or
-Word resume, and [jsPDF](https://github.com/parallax/jsPDF) and
-[html2canvas](https://github.com/niklasvh/html2canvas) to make the results PDF.
-All of them run in the browser.
+Fonts are served from this site, so **loading the page makes no third-party
+request at all**. The woff2 files are in `fonts/` (Barlow and IBM Plex, both SIL
+Open Font License 1.1, licenses alongside them), taken from the `@fontsource`
+packages and subset to Latin. There are no Google Fonts preconnects and no
+Google requests.
+
+Four libraries are still loaded from jsDelivr, but only at the moment they're
+needed and never on a first page load: [pdf.js](https://github.com/mozilla/pdf.js)
+and [mammoth](https://github.com/mwilliamson/mammoth.js) when someone uploads a
+PDF or Word resume, and [jsPDF](https://github.com/parallax/jsPDF) and
+[html2canvas](https://github.com/niklasvh/html2canvas) when someone clicks
+Download PDF. Each is pinned to a version *and* to a subresource-integrity
+hash with `crossorigin="anonymous"`, so a file that doesn't match the hash is
+refused by the browser instead of run, and no cookies go with the request. Run
+`bash tools/sri.sh` to regenerate the hashes after bumping a version. All of
+them run in the browser; nothing about the visitor is sent anywhere.
+
+The one remaining unhashed file is pdf.js's worker, which pdf.js fetches itself
+rather than through a `<script>` tag, so it can't carry an integrity attribute.
+It's pinned to the same version as pdf.js.
+
+The link preview image (`og.png`) is a fixed card built from
+`tools/og-image.html`; it never contains anything about a visitor. Rebuild it
+with `node tools/make-og.mjs` (needs Playwright installed).
 
 ## Files
 
@@ -69,9 +95,13 @@ All of them run in the browser.
 | `index.html` | The app: page, styles, questions, scoring, and results |
 | `careers.js` | The 46 hand-tuned careers. Edit these by hand |
 | `careers-bls.js` | Every other U.S. occupation, generated from BLS and O*NET data. Don't edit by hand; rebuild it (see [Career data](#career-data)) |
-| `careers-research.js` | A deeper look at each career (pay right now, outlook, AI impact, what people in the job say, how people get there), with sources and a "last checked" date. Added about 20 careers a week (see [Career research](#career-research)) |
+| `careers-research.js` | A deeper look at each career (pay right now, outlook, AI impact, what people in the job say, how people get there), with sources and a "last checked" date. Added about 20 careers a week (see [Career research](#career-research)). The source file; the app never loads it |
+| `research/` | What the browser actually fetches: `index.json` (AI rating and check date per career, about 26 KB) and one small file per career, generated from `careers-research.js` |
+| `fonts/` | The three fonts, served from this site instead of Google (see [Privacy](#privacy)) |
+| `og.png` | The link preview image, built from `tools/og-image.html` |
 | `tools/` | The script that builds `careers-bls.js` and its download helper. Not published |
-| `source-data/bls/` | The two BLS files the build uses (see [Career data](#career-data)). Not published |
+| `source-data/bls/` | The BLS files the build uses (see [Career data](#career-data)). Not published |
+| `wages/` | Pay by state, one small file per state, generated from the OEWS state file. Fetched only when someone picks a state (see [Local pay](#local-pay)) |
 | `.github/workflows/build-careers.yml` | The GitHub Action that rebuilds `careers-bls.js` on GitHub's servers |
 | `wrangler.jsonc` | Tells Cloudflare the app's name and to serve this folder as static files (no server code) |
 | `.assetsignore` | Keeps `.git`, this README, the build tools, and the config files from being published with the app |
@@ -110,13 +140,26 @@ A career's fit score blends:
 - **Work-style match (about half):** the gap between what you want and what the
   job demands. Gaps count more when a job demands *more* of something you want to
   avoid (coding, selling, commission, travel, hours) than when it offers less.
+- **Subject match:** careers tagged with the subjects you picked (animals, food,
+  machines, kids, money…) get a real lift. Careers with no subject tags are
+  treated as neutral rather than penalized.
 - **Pay match:** typical pay against your floor and 5-year target, weighted by
-  how high you ranked pay.
+  how high you ranked pay. If you picked a state, that state's pay is used.
+- **Outlook:** projected growth, annual openings per worker, and AI exposure,
+  scaled by how much you said job security matters. With the security slider at
+  zero it has no effect at all.
 - **Smaller boosts:** abilities you rated high, skills on your resume, and your
   field-question answers.
 
 Dealbreakers subtract points and show up as "Watch out for" flags, for example
 heavy selling when you said you'd avoid it, or a degree you said you won't get.
+
+**Weak data counts for less.** The build measures how well each generated trait
+agrees with the 46 hand-tuned careers and writes the correlations into
+`careers-bls.js`. For a generated career, any trait below r=0.3 is scaled down in
+proportion, and traits with no agreement at all (long hours, at r=0.01) barely
+count and never raise a flag on their own. Hand-tuned careers use every trait at
+full weight.
 
 **Nothing is presumed.** Only real answers count:
 
@@ -199,9 +242,13 @@ Playwright). A well-calibrated build puts nearly every career in its own top 10.
 so two runs can be diffed after a scoring change.
 
 **Checking realistic people.** `python3 tools/personas.py` answers the whole assessment the way
-15 realistic people would (a nurse type, a salesperson, an undecided new grad, and so on), not
-tailored to any career, and checks that sensible careers land in each person's top 10. Add
-`--verbose` to see the "Why it fits" reasons. Run both checks after changing scoring or questions.
+18 realistic people would (a nurse type, a salesperson, an animal lover, a part-time seeker, a
+10-year career changer, an undecided new grad, and so on), not tailored to any career, and checks
+that a sensible career lands in each person's **top 3** — the cards they actually read — counting
+the variants folded into a card. It also prints each person's top-10 spread, so a scoring change
+that flattens the results shows up. Add `--verbose` to see the "Why it fits" reasons. Both tools
+serve the folder over HTTP, because the app fetches `research/` and `wages/`. Run both after
+changing scoring or questions.
 
 **Reviewed overrides.** A few generated careers have a value that career research showed is
 off (for example, pay for jobs where most workers are self-employed, which BLS wage surveys
@@ -224,20 +271,66 @@ It never changes `main` (the live app) directly. On `main`, a changed result goe
 to a new `data-refresh/<date>` branch with a pull request to review and merge. On
 any other branch, it commits the rebuilt file to that branch.
 
-bls.gov blocks downloads from cloud servers, so the two BLS files are added by
+bls.gov blocks downloads from cloud servers, so the BLS files are added by
 hand to `source-data/bls/` once a year: the OEWS national zip (wages, released
-each spring) and `occupation.xlsx` (projections, released each fall). Links are
-in `source-data/bls/README.md`.
+each spring), `occupation.xlsx` (projections, released each fall), and
+optionally the OEWS state zip for [local pay](#local-pay). Links are in
+`source-data/bls/README.md`.
 
 To build on your own computer instead: `bash tools/fetch-data.sh`, then
 `cd tools && npm ci && cd ..`, then `node tools/build-careers.mjs`.
 
+## Local pay
+
+National pay is the default and stays the default. On Check-in there's an optional
+**"State you live in, or want to work in."** Pick one and every pay range on the page,
+the median on each card, and the pay side of the scoring switch to that state's wages
+from the same BLS release. Leave it alone and nothing changes. It also goes into the AI
+summary either way, so an assistant knows where you are.
+
+The state numbers come from the **OEWS state file**, the same May release as the national
+one, added by hand to `source-data/bls/` (see that folder's README). From it the build
+writes:
+
+| File | Size | When it's fetched |
+| --- | --- | --- |
+| `wages/index.json` | <1 KB | Which states the build had data for, and the BLS year |
+| `wages/<code>.json` | ~25 KB | Only once someone picks that state |
+
+Each entry is `[entry, ~year 4, senior, p10, p25, median, p75, p90]` in thousands.
+Generated careers use their state's own percentiles with the same formula as the national
+numbers. Hand-tuned careers' pay is a judgment call rather than a BLS figure, so it's
+scaled by the state-to-national ratio of the median for the BLS job behind it, not
+replaced. Careers whose national pay is a [reviewed override](#career-data) are left out
+of the state files, because the override exists where the published percentiles are wrong
+for that job, and they're wrong per state too: those keep their national numbers.
+
+**If `source-data/bls/` has no state file**, the build writes no `wages/` folder. The
+state menu is still there and still feeds the AI summary, the fetch comes back empty, and
+every pay number stays national. Nothing else changes.
+
 ## Career research
 
-`careers-research.js` adds a "Deeper look" section to each researched career's card
-(collapsed by default, with sources and a "last checked" date), and replaces "AI
-exposure: Not rated yet" with a researched rating. Careers without research just don't
-show the section. The file loads after the page, so it never slows down startup.
+Research adds a "Deeper look" section to each researched career's card (collapsed by
+default, with sources and a "last checked" date), replaces "AI exposure: Not rated yet"
+with a researched rating, and feeds the outlook part of the score. Careers without
+research just don't show the section.
+
+**How it's stored.** `careers-research.js` is the source: one file, about 3 MB, which
+the research task edits and a pull request reviews. The app never loads it (it's in
+`.assetsignore`). `node tools/research.mjs split` turns it into what the browser
+fetches, which is committed as `research/`:
+
+| File | Size | When it's fetched |
+| --- | --- | --- |
+| `research/index.json` | ~26 KB | Once, in the background after the page is up. Holds each career's AI rating and check date, which is all the scoring needs |
+| `research/<id>.json` | ~4 KB | Only for the cards on screen: the ten results, and any career someone looks up |
+
+That took the first load from about 4 MB to about 1 MB. Scoring and the page work the
+same before any of it arrives — a career with no research yet behaves exactly as it did.
+The [Split career research](.github/workflows/split-research.yml) Action reruns `split`
+and commits `research/` whenever `careers-research.js` changes, so the research task
+doesn't have to.
 
 A weekly Claude scheduled task researches the next 20 careers and opens a new pull
 request each time (title starting "Career research:"); nothing goes live until it's
@@ -248,7 +341,9 @@ then tech, healthcare, and trades jobs (biggest employment first), then everythi
 once every career is done, the oldest check comes up again (about once a year).
 
 - `node tools/research.mjs next 20` lists the next careers to research
-- `node tools/research.mjs check` validates the file (fields, dates, sources)
+- `node tools/research.mjs check` validates the file (fields, dates, sources) and that
+  `research/` matches it
+- `node tools/research.mjs split` rewrites `research/` from `careers-research.js`
 - `node tools/research.mjs status` shows how many are done
 
 Research never edits `careers-bls.js` (it's rebuilt monthly). If research shows a

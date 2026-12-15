@@ -20,3 +20,20 @@ fallback hiding a wording bug, unreachable `FIELDQ` directions, the `s_school` c
 moving independently of the slider, and calibration ranks being dominated by ties.
 
 Nothing else is covered yet, by design: pages get added as work reaches new areas.
+
+## 2026-12-15 -- thirteen improvements beyond the questions (PR #75)
+
+Branch `claude/confident-archimedes-aqxizu`. Bug fixes, better use of the BLS/O*NET data,
+a faster first load, self-hosted fonts, and the assessment's first non-question scoring
+terms. Both existing pages updated rather than new ones added, because the work landed in
+the areas they already cover:
+
+- [[assessment-questions]] -- the job-security slider and the position-based `SLIDERS`
+  split, the new outlook and trait-trust terms, and the optional state on Check-in
+- [[calibration-checks]] -- personas now assert a grouped top 3 and number 18, both tools
+  serve over HTTP because the page `fetch`es its research, and the ideal respondent
+  answers `s_secure` at 0 on purpose
+
+Uncovered areas this work touched and that still have no page: the O*NET/OEWS build in
+`tools/build-careers.mjs` (subject rules, trait calibration, the `wages/` writer) and the
+`research/` split. Worth a page each when work next goes there.

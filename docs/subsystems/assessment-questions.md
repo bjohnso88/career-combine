@@ -2,11 +2,11 @@
 title: Assessment questions and scoring
 type: subsystem
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 sources:
   - code: index.html
   - code: README.md
-verified_at: cdf5e02
+verified_at: 1b9a7e6
 ---
 
 # Assessment questions and scoring
@@ -19,18 +19,18 @@ build step: editing the array edits the app.
 
 | Array | What it holds | Line |
 |---|---|---|
-| `RI` | 30 Holland RIASEC activities, each rated twice (enjoy + ability) | `index.html:243` |
-| `B5` | 30 IPIP Big Five statements | `index.html:278` |
-| `VALUES` | the values ranking | `index.html:292` |
-| `SUBJECTS` | "what you'd enjoy working with" picks | `index.html:302` |
-| `SLIDERS` | pay, travel, coding, commission, hours, on-site, people, school | `index.html:314` |
-| `TF` | true/false gut calls | `index.html:326` |
-| `AB` | this-or-that forced choices | `index.html:342` |
-| `SJT` | situational scenarios, worded per field | `index.html:352` |
-| `PATHQ` | career-path questions | `index.html:1010` |
-| `FIELDQ` | per-field questions and their directions | `index.html:453` |
+| `RI` | 30 Holland RIASEC activities, each rated twice (enjoy + ability) | `index.html:269` |
+| `B5` | 30 IPIP Big Five statements | `index.html:304` |
+| `VALUES` | the values ranking | `index.html:318` |
+| `SUBJECTS` | "what you'd enjoy working with" picks | `index.html:328` |
+| `SLIDERS` | pay floor, pay target, job security, travel, coding, commission, hours, on-site, people, school | `index.html:340` |
+| `TF` | true/false gut calls | `index.html:353` |
+| `AB` | this-or-that forced choices | `index.html:369` |
+| `SJT` | situational scenarios, worded per field | `index.html:379` |
+| `PATHQ` | career-path questions | `index.html:1037` |
+| `FIELDQ` | per-field questions and their directions | `index.html:480` |
 
-`PAGES` (`index.html:1033`) assembles them into the pages the person walks through.
+`PAGES` (`index.html:1060`) assembles them into the pages the person walks through.
 Question counts quoted in `README.md` are hand-written and do not update themselves.
 
 ## Dimensions
@@ -42,7 +42,7 @@ and `pat` (patience for a longer path). A career carries the same keys as demand
 and fit is the similarity between the two. The legend is at the top of the script block.
 
 Interests and personality feed dimensions too, with modest weights, around
-`index.html:1226`. RIASEC letters are averaged per letter (`mean(ri[k])`), so the six
+`index.html:1262`. RIASEC letters are averaged per letter (`mean(ri[k])`), so the six
 letters do not need equal item counts.
 
 > ⚠️ A dimension is only as strong as the number of questions feeding it. Removing the
@@ -53,7 +53,7 @@ letters do not need equal item counts.
 ## Field wording: the `{token}` system
 
 `SJT` and some other text contain `{tokens}` filled in from the person's field.
-`T()` (`index.html:447`) resolves them: pay tokens first, then the current field's
+`T()` (`index.html:474`) resolves them: pay tokens first, then the current field's
 `FIELDS` entry, then `general`, and if none match **the token is left in the text
 literally**.
 
@@ -73,13 +73,13 @@ literally**.
 > just closed".
 
 Offer amounts in the `sj8` scenario are tokens too, computed by `payTokens()`
-(`index.html:441`) as multiples of the person's own pay floor, falling back to the
+(`index.html:468`) as multiples of the person's own pay floor, falling back to the
 slider default so the question reads the same when the slider is untouched.
 
 ## Field questions and directions
 
 A `FIELDQ` option is `[label, work-style effects, direction points, career-fit nudges]`.
-`fieldDirs()` (`index.html:999`) sums the direction points and divides by the largest,
+`fieldDirs()` (`index.html:1026`) sums the direction points and divides by the largest,
 so directions compete with each other.
 
 > ⚠️ A direction that no option awards a large weight to can never be anyone's top
@@ -95,25 +95,57 @@ so directions compete with each other.
 ## Sliders
 
 > ⚠️ `s_school` drives two things that must move together: the `SCHOOL` label array, the
-> slider's `max`, its `ev` divisor, **and** the education ceiling at `index.html:1257`,
+> slider's `max`, its `ev` divisor, **and** the education ceiling at `index.html:1297`,
 > which maps the slider onto the career `edu` scale (0 none, 1 cert/associate,
 > 2 bachelor's, 3 graduate). Adding a notch without touching the ceiling silently lets
 > people through to degrees they said they would not do, or blocks ones they would.
+
+> ⚠️ `SLIDERS` is split by position, not by id: the Values page takes `SLIDERS[0]`,
+> `[1]` and `[2]` and the work-style page takes `SLIDERS.slice(3)` (`index.html:1067`).
+> Inserting a slider anywhere in the first four entries moves a different one onto the
+> wrong page, and the app still renders. `s_secure` belongs on the Values page, so it
+> sits third; adding another there means widening the slice.
 
 > ⚠️ `tools/calibrate.py` hard-codes the slider values its ideal respondent gives
 > (`s_school:[0,2,4,5][c.edu]` and friends). Changing a slider's range or scale without
 > updating that map makes calibration answer a question that no longer exists, and the
 > run still succeeds.
 
+## Outlook and trait trust
+
+Two scoring terms do not come from a question at all.
+
+`outlookOf()` (`index.html:1326`) blends the career's BLS growth, its annual openings per
+worker and its AI-exposure rating into one 0-1 value, and `scoreCareer` moves the total by
+up to ±8 points, scaled by `s_secure`. Careers missing a term are scored on the terms they
+have, so a career with no research still gets an outlook from growth and openings.
+
+`trustOf()` (`index.html:1216`) scales a generated career's work-style trait by how well
+that trait agrees with the 46 hand-tuned careers. The correlations come from the build, as
+the `CAREERS_BLS_AGREEMENT` footer of `careers-bls.js`; anything under r=0.3 is scaled
+down in proportion.
+
+> ⚠️ `h` (long hours) agrees with the hand-tuned careers at r≈0.01 — it is noise, not
+> signal, even though it comes straight from O*NET's "Duration of Typical Work Week". It
+> therefore counts for almost nothing on generated careers and never raises the "Long
+> hours are common" flag on its own. Do not "fix" a career's hours by editing the trait;
+> check the agreement figure first.
+
 ## Values
 
-The ranking feeds dimensions at `index.html:1237`, by rank position.
+The ranking feeds dimensions at `index.html:1273`, by rank position.
 
 > ⚠️ Adding an entry to `VALUES` does nothing until it also gets a line there. The
 > question will show it, the summary will list it, and it will change no score.
 
 > ⚠️ Display splits each label on `" — "` and keeps the first part, so a label's short
 > form is whatever precedes the dash. A label with no dash is shown in full.
+
+## Check-in
+
+The state select (`index.html:1559`) is optional and changes no score by itself: picking
+one loads `wages/<code>.json` and swaps which pay numbers the scoring and the cards use.
+With no state, or no file for that state, national pay is used.
 
 ## Checking a change
 

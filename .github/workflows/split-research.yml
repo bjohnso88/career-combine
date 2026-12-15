@@ -1,0 +1,46 @@
+# Keeps research/ in step with careers-research.js.
+#
+# careers-research.js is the source: one file the weekly research task edits, reviewed in a pull
+# request. The app never loads it (it is in .assetsignore); it fetches research/index.json and one
+# small file per career instead, so a visitor downloads about 26 KB rather than 3 MB. This Action
+# regenerates research/ whenever the source changes, so the research task doesn't have to.
+name: Split career research
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "careers-research.js"
+      - "tools/research.mjs"
+      - ".github/workflows/split-research.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: split-research-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Rewrite research/ from careers-research.js
+        run: node tools/research.mjs split
+
+      - name: Check the source file
+        run: node tools/research.mjs check
+
+      - name: Commit any change
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research
+          if git diff --cached --quiet; then echo "research/ already in step"; exit 0; fi
+          git commit -m "Split careers-research.js into research/"
+          git push

@@ -95,6 +95,28 @@ for (const row of readSheetFile(path.join(oewsDir, oewsFile), [/^OCC_CODE$/i, /^
 }
 log(`OEWS (${OEWS_YEAR || oewsFile}): ${Object.keys(oews).length} detailed occupations with annual wages`);
 
+/* ---------------- BLS: wages by state (OEWS state file, optional) ----------------
+   Same OEWS release as the national file, one row per state per occupation. Without it the app
+   simply has no local pay and every visitor sees national numbers; see README, "Local pay". */
+const stateFile = fs.readdirSync(oewsDir).find(f => /^state.*\.xlsx$/i.test(f));
+const stateWages = {};   // state name -> soc -> percentiles, same shape as oews[soc].p
+if (stateFile) {
+  for (const row of readSheetFile(path.join(oewsDir, stateFile), [/^OCC_CODE$/i, /^A_MEDIAN$/i])) {
+    const grp = String(col(row, /^O_GROUP$|^OCC_GROUP$/i) || "").toLowerCase();
+    const code = String(col(row, /^OCC_CODE$/i) || "");
+    if (grp && grp !== "detailed") continue;
+    if (!/^\d\d-\d{4}$/.test(code) || code.endsWith("0000")) continue;
+    // AREA_TITLE is the state (or territory) name; the national file has no such column.
+    const area = String(col(row, /^AREA_TITLE$/i) || "").trim();
+    if (!area) continue;
+    const w = k => wage(col(row, new RegExp("^" + k + "$", "i")));
+    const p = { p10: w("A_PCT10"), p25: w("A_PCT25"), med: w("A_MEDIAN"), p75: w("A_PCT75"), p90: w("A_PCT90") };
+    if (p.med.k == null && !p.med.top) continue;
+    (stateWages[area] ??= {})[code] = p;
+  }
+  log(`OEWS by state: ${Object.keys(stateWages).length} states/territories`);
+} else log("- No OEWS state wage file in data/oews, so no local pay is built (see README, \"Local pay\")");
+
 /* ---------------- BLS: Employment Projections (optional) ---------------- */
 const ep = {};
 const epFile = path.join(DATA, "ep-occupation.xlsx");
@@ -216,6 +238,19 @@ const ctx = context({
   publicSpeaking: /^Public Speaking$/,
   conflict: /^(Frequency of )?Conflict Situations$/,
 });
+// How long the week is, as the share of workers reporting more than 40 hours (work context scale
+// "CTP", category 3 of "Duration of Typical Work Week"). The 1–3 mean (CT, above) bunches almost
+// every job between 2.3 and 3.0; this share runs the full 0–100 and is a direct read of
+// "long hours are common".
+function ctxShare(re, category) {
+  const name = Object.keys(ctxScaleMax).find(n => re.test(n));
+  if (!name) { log(`- O*NET work context item not found for a share: ${re}`); return {}; }
+  return bySoc(contextRows, r => r["Scale ID"] === "CTP" && r["Element Name"] === name && Number(r.Category) === category && !isSuppressed(r),
+    r => { const v = num(r["Data Value"]); return v == null ? null : clamp(v / 100); });
+}
+const week40 = ctxShare(/^Duration of Typical Work Week$/, 3);
+log(`- long hours: ${Object.keys(week40).length} occupations have a "more than 40 hours" share`);
+
 const knowledge = elements(onet("Knowledge"), "IM", {
   customer: /^Customer and Personal Service$/, sales: /^Sales and Marketing$/, accounting: /^Economics and Accounting$/,
   medicine: /^Medicine and Dentistry$/, law: /^Law and Government$/, education: /^Education and Training$/,
@@ -276,7 +311,7 @@ function rawTraits(soc) {
     da: avg(im("analyze", soc), im("process", soc)),
     th: avg(im("physical", soc), im("handle", soc), im("repair", soc)),
     rp: rule(COMMISSION, soc, 0),
-    h: cx("week", soc),
+    h: week40[soc] ?? cx("week", soc),
     o: avg(Math.max(im("physical", soc) ?? 0, cx("outdoors", soc) ?? 0), cx("proximity", soc), 1 - (im("computers", soc) ?? .5)),
     w: avg(lv("writing", soc), im("document", soc)),
     pr: avg(lv("speaking", soc), cx("publicSpeaking", soc), im("teach", soc)),
@@ -331,7 +366,7 @@ for (const t of TRAITS) {
   // Use the fitted slope only when the agreement is real; otherwise just match the hand-tuned average and spread.
   let b = r > .3 && sxx ? sxy / sxx : (sxx ? Math.sqrt(syy / sxx) * Math.max(r, .3) : 1);
   b = clamp(b, .5, 4);
-  fit[t] = { a: my - b * mx, b };
+  fit[t] = { a: my - b * mx, b, r };
   log(`| ${t} | ${P.length} | ${r.toFixed(2)} | y = ${fit[t].a.toFixed(2)} + ${b.toFixed(2)}x |`);
 }
 
@@ -410,15 +445,32 @@ function stepText(soc, e) {
    Most come from O*NET knowledge importance; a few have no O*NET measure and use job families. */
 const SUBJ_RULES = {
   electric: ["47-2111", "47-2231", "49-2", "49-9051", "49-9052", "49-9097", "17-2071", "17-2072", "17-3023", "51-202"],
-  animals: ["31-9096", "29-2056", "29-1131", "39-2011", "39-2021", "45-2093", "19-1023", "33-9011", "45-3031", "19-1011"],
+  animals: ["31-9096", "29-2056", "29-1131", "39-2011", "39-2021", "45-2093", "19-1023", "33-9011", "45-3031", "19-1011", "45-2021", "29-1215", "19-4021"],
   nature: ["45-", "37-3", "19-1013", "19-1031", "19-1032", "19-4071", "19-2041", "19-4042", "19-1029", "11-9013", "33-2022", "19-2043"],
-  kids: ["25-2", "25-3021", "25-9042", "25-9043", "39-9011", "21-1021", "29-1221", "29-1243", "19-3034", "21-1012", "25-4022"],
-  food: ["35-1011", "35-1012", "35-2", "51-301", "51-302", "51-309", "11-9051", "29-1031", "19-1012"],
-  sports: ["27-2021", "27-2022", "27-2023", "39-9031", "29-9091", "29-1128", "39-3091"],
+  kids: ["25-2", "25-3021", "25-9042", "25-9043", "39-9011", "21-1021", "29-1221", "29-1243", "19-3034", "21-1012", "25-4022", ["25-3031", .8], ["25-9045", .8], ["43-4121", .4]],
+  food: ["35-1011", "35-1012", "35-2", "51-301", "51-302", "51-309", "11-9051", "29-1031", "19-1012", ["35-3", .7], ["35-9", .6], ["51-3", .8], ["41-2031", .2]],
+  sports: ["27-2021", "27-2022", "27-2023", "39-9031", "29-9091", "29-1128", "39-3091", ["13-1011", .7], ["25-1193", .8], ["39-1014", .3]],
   music: ["27-2041", "27-2042", "27-2031", "27-2032", "27-2011", "27-2012", "27-2099", "27-4011", "27-4012", "27-4014", "25-1121", "25-3021"],
-  hosp: ["11-9081", "43-4081", "39-6", "39-7", "41-3041", "53-2031", "37-2012", "53-6061"],
+  hosp: ["11-9081", "43-4081", "39-6", "39-7", "41-3041", "53-2031", "37-2012", "53-6061", ["35-3011", .6], ["35-9031", .7], ["39-3031", .5], ["53-6021", .3], ["39-3", .4]],
+  // Floors for whole job families, used where O*NET's knowledge ratings leave a job with no subject
+  // at all (a third of generated careers had none, so they scored as "neutral" against every pick).
+  // A floor never lowers a value the knowledge ratings already produced.
+  health: [["29-", .6], ["31-", 1]],
+  factory: [["51-", .7]],
+  build: [["47-", .7]],
+  machines: [["49-", .7]],
+  transport: [["53-3", 1], ["53-1", .8], ["53-7", .6], ["53-", .7], ["43-5", .6]],
+  tech: [["15-", .7]],
+  money: [["13-2", .7], ["43-3", .6]],
+  law: [["23-", .8]],
+  safety: [["33-", .7]],
+  science: [["19-", .6]],
+  teach: [["25-", .6]],
+  art: [["27-1", .6], ["39-5", .4], ["41-9012", .5]],
+  media: [["27-3", .7], ["27-4", .6], ["41-9012", .5]],
+  mind: [["21-", .7], ["39-4", .4]],
 };
-const SUBJ_KN = { // subject: [[knowledge key, weight], ...], start (importance 0–1 that counts as "some"), full
+const SUBJ_KN = { // subject: [[knowledge key, weight], ...], start (importance 0-1 that counts as "some"), full
   machines: [[["mechanical", 1]], .5, .85], tech: [[["computers", 1]], .6, .9], build: [[["building", 1]], .5, .85],
   food: [[["food", 1]], .45, .8], health: [[["medicine", 1]], .5, .85], mind: [[["therapy", 1], ["psychology", .8]], .5, .85],
   money: [[["accounting", 1], ["math", .7]], .5, .85], law: [[["law", 1]], .55, .9], art: [[["fineArts", 1], ["design", .6]], .45, .85],
@@ -426,13 +478,32 @@ const SUBJ_KN = { // subject: [[knowledge key, weight], ...], start (importance 
   safety: [[["safety", 1]], .6, .9], transport: [[["transport", 1]], .5, .85], factory: [[["production", 1]], .55, .85],
   teach: [[["education", 1]], .6, .9],
 };
+// Knowledge-derived subjects that only make sense inside certain job families. O*NET's
+// "Transportation" knowledge is rated for anyone who drives to a site (fence erectors, roofers,
+// police), and "Production and Processing" for anyone who makes something (chefs, engineers),
+// which isn't what "driving & moving goods" or "factories" means to someone picking subjects.
+const SUBJ_ONLY = {
+  transport: ["53-", "49-3", "11-3071", "13-1081", "43-5", "33-3052", "17-2121"],
+  factory: ["51-", "11-3051", "17-21", "17-30", "43-5061", "45-4", "47-5", "53-7"],
+};
+const matches = (list, soc) => list.some(pre => soc.startsWith(pre));
+
 function subjectsFor(soc) {
   const out = {};
   for (const [k, [parts, a, b]] of Object.entries(SUBJ_KN)) {
+    if (SUBJ_ONLY[k] && !matches(SUBJ_ONLY[k], soc)) continue;
     const x = Math.max(0, ...parts.map(([kk, w]) => (kn(kk, soc) ?? 0) * w));
     const v = r2(clamp((x - a) / (b - a))); if (v >= .2) out[k] = v;
   }
-  for (const [k, list] of Object.entries(SUBJ_RULES)) if (list.some(pre => soc.startsWith(pre))) out[k] = 1;
+  // Job-family rules. The longest matching prefix wins, and a rule only ever raises a value.
+  for (const [k, list] of Object.entries(SUBJ_RULES)) {
+    let w = null, len = -1;
+    for (const e of list) {
+      const [pre, v] = Array.isArray(e) ? e : [e, 1];
+      if (soc.startsWith(pre) && pre.length > len) { w = v; len = pre.length; }
+    }
+    if (w != null && w > (out[k] || 0)) out[k] = w;
+  }
   return out;
 }
 
@@ -824,6 +895,67 @@ for (const c of careers) {
   log(`- override ${c.bls.soc} ${c.n}: ${JSON.stringify({ pay: c.pay, edu: c.edu, ease: c.ease, ...(ov.wlb ? { wlb: c.wlb } : {}), ...(ov.titles ? { titles: c.titles } : {}), ...(ov.sk ? { sk: c.sk } : {}), ...(ov.sub ? { sub: c.sub } : {}), ...(ov.d ? { d: ov.d, trv: c.trv, wlb: c.wlb } : {}), ...(ov.stepNote ? { step: c.step } : {}) })}`);
 }
 
+/* ---------------- write: local pay, one small file per state ----------------
+   wages/<code>.json holds, per career id, the three pay points the cards show plus the five BLS
+   percentiles, all in thousands. About 25 KB a state, fetched only when someone picks one.
+   Generated careers use their state's own percentiles, with the same formula as the national
+   numbers. Hand-tuned careers' pay is a judgment call rather than a BLS figure, so it is scaled
+   by the state-to-national ratio of the median for the BLS job behind it instead of replaced.
+   Careers whose national pay is a reviewed override (see OVERRIDES) are left out: the override
+   exists because the published percentiles are wrong for them, and they're wrong per state too. */
+const US_STATES = {AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",
+  DE:"Delaware",DC:"District of Columbia",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",
+  IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",
+  MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",
+  NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",
+  OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",
+  UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming",PR:"Puerto Rico",
+  VI:"U.S. Virgin Islands",GU:"Guam"};
+const wagesDir = path.join(ROOT, "wages");
+if (Object.keys(stateWages).length) {
+  fs.mkdirSync(wagesDir, { recursive: true });
+  const overridden = new Set(Object.entries(OVERRIDES).filter(([, o]) => o.pay).map(([soc]) => soc));
+  const kept = {};
+  for (const [code, name] of Object.entries(US_STATES)) {
+    const sw = stateWages[name];
+    if (!sw) continue;
+    const out = {};
+    for (const c of careers) {
+      const soc = c.bls.soc;
+      if (overridden.has(soc) || !sw[soc]) continue;
+      const p = sw[soc];
+      const physician = /^29-12[1-4]\d$/.test(soc);
+      const pay = physician
+        ? [payPoint(p.med), payPoint(p.med, p.p75), payPoint(p.p75, p.p90)]
+        : [payPoint(p.p10, p.p25), payPoint(p.med), payPoint(p.p75, p.p90)];
+      if (pay.some(x => x == null)) continue;
+      const pcts = ["p10", "p25", "med", "p75", "p90"].map(k => p[k].top ? TOP : p[k].k == null ? null : Math.round(p[k].k));
+      out[c.id] = [...pay, ...pcts];
+    }
+    // Hand-tuned careers: scale their judged pay by this state's median against the national one.
+    for (const h of HAND) {
+      const soc = (h.soc || []).find(x => sw[x] && oews[x]);
+      if (!soc) continue;
+      const here = sw[soc].med.top ? TOP : sw[soc].med.k;
+      const nat = oews[soc].p.med.top ? TOP : oews[soc].p.med.k;
+      if (here == null || nat == null || !nat) continue;
+      const ratio = here / nat;
+      if (!(ratio > .4 && ratio < 2.5)) continue;   // a ratio outside that is a data problem, not a place
+      const p = sw[soc];
+      out[h.id] = [...h.pay.map(v => Math.round(v * ratio)),
+        ...["p10", "p25", "med", "p75", "p90"].map(k => p[k].top ? TOP : p[k].k == null ? null : Math.round(p[k].k))];
+    }
+    fs.writeFileSync(path.join(wagesDir, code + ".json"), JSON.stringify(out));
+    kept[code] = name;
+  }
+  fs.writeFileSync(path.join(wagesDir, "index.json"), JSON.stringify({ year: OEWS_YEAR, states: kept }));
+  // Anything left behind from an older release would be served as if it were current.
+  for (const f of fs.readdirSync(wagesDir)) if (f !== "index.json" && !kept[f.replace(/\.json$/, "")]) fs.unlinkSync(path.join(wagesDir, f));
+  log(`\n## Local pay\n- wages/: ${Object.keys(kept).length} states, ${Object.keys(JSON.parse(fs.readFileSync(path.join(wagesDir, Object.keys(kept)[0] + ".json")))).length} careers in the first one`);
+} else if (fs.existsSync(wagesDir)) {
+  log("- kept the existing wages/ folder: this build had no OEWS state file to rebuild it from");
+}
+
 /* ---------------- write ---------------- */
 const header = `/* Generated by tools/build-careers.mjs — do not edit by hand.
    ${careers.length} U.S. occupations from BLS OEWS (${OEWS_YEAR}) wages${Object.keys(ep).length ? ", BLS Employment Projections" : ""},
@@ -832,7 +964,12 @@ const header = `/* Generated by tools/build-careers.mjs — do not edit by hand.
 "use strict";
 const CAREERS_BLS=[
 `;
-fs.writeFileSync(path.join(ROOT, "careers-bls.js"), header + careers.map(c => " " + JSON.stringify(c)).join(",\n") + "\n];\n");
+// How far each trait's O*NET measure can be trusted: r against the hand-tuned careers (see the
+// calibration table in tools/build-report.md). index.html reads this and counts a trait for less
+// on generated careers when the two sources don't agree, instead of trusting noise.
+const agree = Object.fromEntries(TRAITS.map(t => [t, fit[t].r == null ? null : r2(fit[t].r)]));
+const footer = `\nconst CAREERS_BLS_AGREEMENT=${JSON.stringify(agree)};\n`;
+fs.writeFileSync(path.join(ROOT, "careers-bls.js"), header + careers.map(c => " " + JSON.stringify(c)).join(",\n") + "\n];\n" + footer);
 
 log(`\n## Result\n- ${careers.length} careers written to careers-bls.js`);
 log(`- ${careers.filter(c => handSocs.has(c.bls.soc)).length} of them fold into hand-tuned careers (same SOC code)`);

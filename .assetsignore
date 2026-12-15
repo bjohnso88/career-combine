@@ -13,6 +13,7 @@ node_modules
 package.json
 package-lock.json
 source-data
+careers-research.js
 CLAUDE.md
 docs
 .claude
