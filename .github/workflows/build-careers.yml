@@ -20,6 +20,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write   # to start the scoring checks on what this build commits
 
 concurrency:
   group: build-careers-${{ github.ref }}
@@ -66,6 +67,7 @@ jobs:
           echo "built=yes" >> "$GITHUB_OUTPUT"
 
       - name: Commit the rebuilt file
+        id: commit
         if: steps.build.outputs.built == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,13 +75,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add careers-bls.js tools/build-report.md
-          # wages/ exists only when the optional OEWS state file is in source-data/bls.
-          # Stage it when the build wrote it, and stage its removal if it was dropped.
-          if [ -d wages ] || git ls-files --error-unmatch wages >/dev/null 2>&1; then git add -A wages; fi
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           if [ "$GITHUB_REF_NAME" != "main" ]; then
             git commit -m "Rebuild careers-bls.js from latest BLS and O*NET data"
             git push
+            echo "checked_ref=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # On main: never push to the live app. Put the change on its own branch for review.
@@ -87,7 +87,21 @@ jobs:
           git checkout -b "$branch"
           git commit -m "Rebuild careers-bls.js from latest BLS and O*NET data"
           git push -f origin "$branch"
+          echo "checked_ref=$branch" >> "$GITHUB_OUTPUT"
           gh pr create --base main --head "$branch" \
             --title "Career data refresh $(date +%Y-%m-%d)" \
             --body "The monthly data check found new BLS or O*NET data and rebuilt careers-bls.js. See tools/build-report.md for what changed. Merging makes it live." \
           || echo "::warning::Pushed $branch but couldn't open a pull request. Open one from that branch on GitHub, or allow it under Settings → Actions → General → 'Allow GitHub Actions to create and approve pull requests'."
+
+      # A push made with github.token does not start workflows — GitHub stops a run from
+      # triggering itself. So the commit above arrives with no checks against it, and the
+      # pull request this opens on main gets none either. Start them by hand. This run is a
+      # dispatch, so it shows under Actions rather than as a check on the pull request:
+      # read it before merging a data refresh.
+      - name: Run the scoring checks on what was committed
+        if: steps.commit.outputs.checked_ref != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run check-scoring.yml --ref "${{ steps.commit.outputs.checked_ref }}" \
+          || echo "::warning::Committed to ${{ steps.commit.outputs.checked_ref }} but couldn't start check-scoring. Run it by hand on that branch before merging."

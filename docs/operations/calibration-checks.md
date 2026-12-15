@@ -2,14 +2,14 @@
 title: Checking a question or scoring change
 type: operation
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 sources:
   - code: tools/calibrate.py
   - code: tools/personas.py
   - code: tools/check-directions.mjs
   - code: index.html
   - code: .github/workflows/check-scoring.yml
-verified_at: faa955c
+verified_at: a5d8625
 ---
 
 # Checking a question or scoring change
@@ -22,6 +22,12 @@ Run all three after any change to the question arrays or the scoring in
 pull request; `tools/calibrate.py` cannot, because it has no pass mark (see
 [Reading a calibration run](#reading-a-calibration-run)), so it runs for the record and
 its output goes to the job summary — compare it against the same step on an earlier run.
+
+> ⚠️ The `pull_request` trigger cannot see a commit the data build makes: a push with
+> `github.token` starts no workflows, so a monthly `careers-bls.js` rebuild lands with no
+> run against it. `build-careers.yml` dispatches this workflow itself to cover that
+> ([[careers-data-build]]); a dispatched run gates nothing, so read it before merging a
+> data refresh.
 
 > ⚠️ `tools/personas.py` exits non-zero when a persona misses, so it can gate a pull request.
 > It used to print `MISS` and exit 0, which is why a scoring regression could reach

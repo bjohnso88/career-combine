@@ -171,3 +171,30 @@ The first real exercise is the next monthly data build.
   ignored outright, and reviving local pay needs both halves written again, with the
   commits to recover each from. Eleven line citations in the page were re-pointed, since
   deleting 83 lines moved every stage of the pipeline table.
+
+## 2026-12-15 -- data rebuilds now get the scoring checks
+
+Branch `ci/check-data-rebuilds`. Found while merging `ebe3da3`: the monthly data build's
+own commits were never checked. A push made with `github.token` starts no workflows --
+GitHub stops a run from triggering itself -- so `careers-bls.js` rebuilds were landing with
+no run against them, and the pull request the build opens on `main` got none either, even
+though `careers-bls.js` is in the check workflow's paths. `ebe3da3` is the example: an O*NET
+db_31_1 rebuild of 19 careers reached `main` unchecked, inside an unrelated pull request,
+because the bot had committed to that branch after the description was written.
+
+`.github/workflows/build-careers.yml` now records which branch it pushed to and dispatches
+`.github/workflows/check-scoring.yml` against it, with `actions: write` added. A dispatched
+run shows under Actions and gates nothing, so a bad refresh is still mergeable -- it just
+stops being silent. A required check would need a personal access token in place of
+`github.token`, which is a new secret and was not worth it.
+
+Also dropped the `wages/` staging from the commit step, dead since `45192b8`.
+
+Checked after the fact that `main` was sound: `check-scoring` dispatched on `main` gave
+18/18 personas, 127 directions, and calibration identical to the pre-rebuild baseline
+(hand-tuned band 1: 44, band<=3: 46; generated band 1: 24, band<=3: 37). The db_31_1 change
+was skill-tag reshuffles, no pay or trait movement.
+
+- [[careers-data-build]] -- the `github.token` trap, and a note on re-reading a pull
+  request's commit list just before merging
+- [[calibration-checks]] -- what the `pull_request` trigger cannot see
