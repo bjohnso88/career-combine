@@ -9,10 +9,11 @@ repository. The rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Start here
 
-The wiki was started in grow mode and covers one area so far.
+The wiki was started in grow mode and covers two areas so far.
 
 1. Changing a question, a score or a dimension: [[assessment-questions]]
 2. Verifying that change: [[calibration-checks]]
+3. Where the generated career list comes from: [[careers-data-build]]
 
 For everything else, the root `README.md` is still the overview, and
 `/project-docs-setup` will fill the uncovered areas when someone wants the whole
@@ -28,6 +29,9 @@ picture.
 
 - [[assessment-questions]] -- the ten question arrays in `index.html`, the dimensions they
   feed, the `{token}` field wording, and how to check a scoring change
+- [[careers-data-build]] -- how `careers-bls.js` and `wages/` are generated from BLS and
+  O*NET, how generated careers are calibrated against the hand-tuned ones, and the
+  reviewed overrides
 
 ## decisions
 

@@ -36,8 +36,8 @@ server on a random port and load the page from it.
 > `tools/build-careers.mjs` loads `xlsx`, because `NODE_PATH` does not apply to ESM
 > imports — a plain `import ... from "playwright"` fails with `ERR_MODULE_NOT_FOUND`
 > however `NODE_PATH` is set. Playwright is deliberately **not** in `tools/package.json`:
-> the `build-careers` workflow runs `npm ci` there and would download a browser driver on
-> every data build. `tools/make-og.mjs` has the plain import and the same limitation.
+> the `build-careers` workflow ([[careers-data-build]]) runs `npm ci` there and would
+> download a browser driver on every data build. `tools/make-og.mjs` has the plain import and the same limitation.
 
 - `python3 tools/calibrate.py index.html 5 --verbose` — answers every question as an
   ideal fit for each career, then reports where that career ranks. `--verbose` also
