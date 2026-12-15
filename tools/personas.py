@@ -143,4 +143,11 @@ def run(path, verbose):
 if __name__=="__main__":
     path=os.path.abspath(next((a for a in sys.argv[1:] if not a.startswith("--")),os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","index.html")))
     res=run(path,"--verbose" in sys.argv)
-    print(f"\n{sum(ok for _,ok,_ in res)}/{len(res)} personas got a sensible top 3")
+    missed=[n for n,ok,_ in res if not ok]
+    print(f"\n{len(res)-len(missed)}/{len(res)} personas got a sensible top 3")
+    # Each persona is a real pass/fail: its `expect` list either shows up in the top 3 or it
+    # does not. Exit non-zero on a miss so the check can gate a pull request, instead of the
+    # result being a line of output somebody has to notice.
+    if missed:
+        print("MISS: "+", ".join(missed))
+        sys.exit(1)
