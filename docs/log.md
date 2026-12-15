@@ -119,3 +119,29 @@ set, which is the only way the index can move a score at all.
   `{}` rather than null on purpose
 
 Still uncovered: the question pages' own rendering, the résumé readers, and the PDF export.
+
+## 2026-12-15 -- the state / local pay feature is gone
+
+Branch `remove/state-local-pay`, audit finding 4. Check-in had an optional state picker
+that promised that state's BLS wages. The data was never there: `source-data/bls/` holds
+only the national OEWS zip, so the build wrote no `wages/` folder, `fetch("wages/TX.json")`
+404'd for every visitor, and the picker's note sat at "Loading Texas wages…" forever. The
+choice was to fix the message or remove the feature; the user chose to remove it for now.
+
+Out of `index.html`: `STATES`, `LOCAL`, `loadLocalPay`, `payOf`, `localPay`, `isLocal`, the
+picker and its note, the change handler, the startup refetch, the state line in the AI
+summary, and the state wording in four display paths. 58 lines deleted, 8 added.
+
+Scoring did not move, and this was checked rather than assumed: on production, with the old
+code, picking Texas left `LOCAL.pay` null, `isLocal` false for all 759 careers, and
+`payOf(c)` returning the identical array as `c.pay` for every one.
+
+- [[careers-data-build]] -- the `wages/` trap rewritten: the build still reads an OEWS state
+  file and still writes `wages/`, but nothing fetches it. Kept because it is the expensive
+  half to rewrite. A green build is not evidence that local pay works.
+
+Still open from the audit: no CSP (#5, now awkward -- Cloudflare injects its own inline
+script into the served page), dead `state.rankDraft` and `LOCAL.tried` (#6, and `LOCAL` is
+now gone so only `rankDraft` remains), `groupMean`'s dead filter (#7), validator ordering in
+`.github/workflows/split-research.yml` (#8), duplicate throwaway servers (#9), career data blocking first
+paint (#10), duplicated `TOPK` (#11).

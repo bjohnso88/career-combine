@@ -7,7 +7,7 @@ sources:
   - code: index.html
   - code: tools/research.mjs
   - code: .github/workflows/split-research.yml
-verified_at: faa955c
+verified_at: 48e703e
 ---
 
 # The results page and the research fetch

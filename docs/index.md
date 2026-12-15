@@ -30,7 +30,7 @@ picture.
 
 - [[assessment-questions]] -- the ten question arrays in `index.html`, the dimensions they
   feed, the `{token}` field wording, and how to check a scoring change
-- [[careers-data-build]] -- how `careers-bls.js` and `wages/` are generated from BLS and
+- [[careers-data-build]] -- how `careers-bls.js` is generated from BLS and
   O*NET, how generated careers are calibrated against the hand-tuned ones, and the
   reviewed overrides
 - [[results-and-research]] -- how the scouting report is drawn, how `research/index.json`
