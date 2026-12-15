@@ -88,3 +88,18 @@ so its `verified_at` moved alone.
 
 Still uncovered: the `research/` split (`tools/research.mjs`,
 `.github/workflows/split-research.yml`) and the app's own rendering and results pages.
+
+## 2026-12-14 -- the scoring checks now run on pull requests
+
+Branch `ci/check-scoring`. The three tools in [[calibration-checks]] only ran when someone
+remembered to type them, which is how the fix in #80 reached `main` with nothing but a
+Cloudflare preview build next to it. `.github/workflows/check-scoring.yml` runs all three
+on any pull request touching `index.html`, the career data, `research/` or the tools.
+
+`tools/personas.py` printed `MISS` and exited 0, so it could not gate anything; it now exits
+non-zero on a miss. `tools/calibrate.py` is left as a report, not a gate: it has no pass mark,
+and this page is explicit that an absolute threshold on rank would mislead.
+
+- [[calibration-checks]] -- the workflow and which tools gate, the `tools/personas.py` exit code,
+  why neither Playwright package is pinned in CI, and that `PLAYWRIGHT_BROWSERS_PATH` must
+  be set outside the dev container

@@ -2,19 +2,31 @@
 title: Checking a question or scoring change
 type: operation
 created: 2026-12-14
-updated: 2026-12-15
+updated: 2026-12-14
 sources:
   - code: tools/calibrate.py
   - code: tools/personas.py
   - code: tools/check-directions.mjs
   - code: index.html
-verified_at: 9d1fea7
+  - code: .github/workflows/check-scoring.yml
+verified_at: 265cda9
 ---
 
 # Checking a question or scoring change
 
 Run all three after any change to the question arrays or the scoring in
 [[assessment-questions]] — the first two before and after, and compare.
+
+`.github/workflows/check-scoring.yml` also runs all three on a pull request that touches
+`index.html`, the career data, `research/` or the tools themselves. Two of them gate the
+pull request; `tools/calibrate.py` cannot, because it has no pass mark (see
+[Reading a calibration run](#reading-a-calibration-run)), so it runs for the record and
+its output goes to the job summary — compare it against the same step on an earlier run.
+
+> ⚠️ `tools/personas.py` exits non-zero when a persona misses, so it can gate a pull request.
+> It used to print `MISS` and exit 0, which is why a scoring regression could reach
+> `main` with a green tick. Keep any new check the same way round: if it has a real
+> pass/fail, make the exit code carry it, because the workflow reads nothing else.
 
 All three need Python Playwright and the pre-installed Chromium
 (`PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`); the Python `playwright` package version
@@ -30,7 +42,16 @@ server on a random port and load the page from it.
 > ⚠️ The Python `playwright` package is pinned to the version matching the container's
 > browser build (1.63.0 against build 1243). A bare `pip install playwright` pulls a
 > newer one that looks for a browser directory that is not there, and the error names a
-> missing `chromium_headless_shell-<n>` rather than the mismatch.
+> missing `chromium_headless_shell-<n>` rather than the mismatch. This is about the dev
+> container's **pre-installed** browsers. CI installs both the package and its browser
+> together and so pins neither on purpose: pinning the package there without pinning the
+> browser download is what would reintroduce the mismatch.
+
+> ⚠️ Both Python tools call
+> `os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/opt/pw-browsers")`, so anywhere
+> that is not the dev container has to set that variable or they look in a path that does
+> not exist. The workflow sets it for the whole job, which is also how the Python and Node
+> packages end up sharing one browser directory.
 
 > ⚠️ `check-directions.mjs` loads Playwright through `createRequire`, the way
 > `tools/build-careers.mjs` loads `xlsx`, because `NODE_PATH` does not apply to ESM
@@ -38,6 +59,8 @@ server on a random port and load the page from it.
 > however `NODE_PATH` is set. Playwright is deliberately **not** in `tools/package.json`:
 > the `build-careers` workflow ([[careers-data-build]]) runs `npm ci` there and would
 > download a browser driver on every data build. `tools/make-og.mjs` has the plain import and the same limitation.
+> `.github/workflows/check-scoring.yml` therefore installs it with `npm install --no-save` inside `tools/`,
+> which is where `createRequire` resolves from and leaves `tools/package.json` untouched.
 
 - `python3 tools/calibrate.py index.html 5 --verbose` — answers every question as an
   ideal fit for each career, then reports where that career ranks. `--verbose` also
