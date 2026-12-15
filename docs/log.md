@@ -51,3 +51,21 @@ pages updated, plus a new dev tool they now point at:
 - [[calibration-checks]] -- `band` and `gap` as the columns to judge a change on, the new
   `tools/check-directions.mjs`, the changed shape of `.calibrate-ranks.json`, and why
   that tool loads Playwright through `createRequire`
+
+## 2026-12-15 -- the career data build gets a page
+
+Branch `claude/sharp-hypatia-69p0li`. The O*NET/OEWS pipeline was the largest uncovered
+area and the one place a hand edit is silently lost, so it gets its own page rather than
+an extension of an existing one:
+
+- [[careers-data-build]] -- the stages from `tools/fetch-data.sh` to `careers-bls.js` and
+  `wages/`, why the BLS files are committed by hand, the gap fill and `est` tag, the
+  straight-line calibration against `careers.js` and the agreement footer it writes, the
+  reviewed overrides, the pay points and BLS top-coding, and how the workflow runs
+
+Cross-links added from [[assessment-questions]] (where the agreement footer is read) and
+[[calibration-checks]] (why `tools/package.json` stays lean). Neither page's body was
+re-read against the code, so their `verified_at` was left alone.
+
+Still uncovered: the `research/` split (`tools/research.mjs`,
+`.github/workflows/split-research.yml`) and the app's own rendering and results pages.

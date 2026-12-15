@@ -9,7 +9,7 @@ sources:
   - code: .github/workflows/build-careers.yml
   - code: source-data/bls/README.md
   - code: careers.js
-verified_at: PLACEHOLDER
+verified_at: 99e54bc
 ---
 
 # The career data build
