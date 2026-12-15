@@ -1,0 +1,88 @@
+# Runs the question and scoring checks on a pull request, so a change to index.html has to
+# face them before it reaches the live app. Until this existed they only ran when somebody
+# remembered to type them, and nothing stopped a scoring change that pushes sensible careers
+# out of a persona's top 3.
+#
+# Two of the three are gates; the third is a report:
+#   personas.py          18 realistic people, each with careers that must appear in its top 3.
+#                        Exits non-zero on a miss, so it fails the pull request.
+#   check-directions.mjs every field direction reachable, every {token} resolved, no page
+#                        errors. Exits non-zero on a problem.
+#   calibrate.py         prints band/gap statistics. There is no pass mark: the tool is read by
+#                        comparing two runs, and docs/operations/calibration-checks.md is
+#                        explicit that an absolute threshold on rank would be misleading. So it
+#                        runs for the record and never fails the build — read it against the
+#                        same step on an earlier run.
+name: Check questions and scoring
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "index.html"
+      - "careers.js"
+      - "careers-bls.js"
+      - "research/**"
+      - "tools/personas.py"
+      - "tools/calibrate.py"
+      - "tools/check-directions.mjs"
+      - ".github/workflows/check-scoring.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-scoring-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # All three tools drive a headless Chromium. The two Python ones do
+  # os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/opt/pw-browsers"), which is the dev
+  # container's path and does not exist here, so this has to be set or they look in the wrong
+  # place. Setting it once means the installs below and the tools agree.
+  PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.pw-browsers
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # The Python playwright pin in docs/operations/calibration-checks.md (1.63.0, against the
+      # dev container's browser build 1243) is about that container's pre-installed browsers.
+      # Here each package downloads the browser build it was made for, so both stay unpinned on
+      # purpose — pinning the package without pinning the browser is what causes the mismatch
+      # that trap describes.
+      - name: Install Playwright (Python and Node)
+        run: |
+          set -e
+          pip install --quiet playwright
+          python -m playwright install --with-deps chromium
+          # check-directions.mjs loads playwright through createRequire, which resolves from
+          # tools/, so it goes in tools/node_modules. --no-save keeps it out of
+          # tools/package.json, which the career data build installs from and which stays lean.
+          cd tools
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install chromium
+
+      - name: Field directions and {tokens}
+        run: node tools/check-directions.mjs
+
+      - name: Personas
+        run: python3 tools/personas.py
+
+      - name: Calibration report (not a gate)
+        if: always()
+        run: |
+          { echo '## Calibration report'; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/calibrate.py 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
