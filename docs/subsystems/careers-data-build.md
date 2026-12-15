@@ -1,0 +1,124 @@
+---
+title: The career data build
+type: subsystem
+created: 2026-12-15
+updated: 2026-12-15
+sources:
+  - code: tools/build-careers.mjs
+  - code: tools/fetch-data.sh
+  - code: .github/workflows/build-careers.yml
+  - code: source-data/bls/README.md
+  - code: careers.js
+verified_at: PLACEHOLDER
+---
+
+# The career data build
+
+`tools/build-careers.mjs` turns public BLS and O*NET files into `careers-bls.js`: one
+career for every U.S. occupation BLS publishes an annual wage for, carrying the same keys
+as a hand-tuned career in `careers.js`, so the app scores both the same way. It also
+writes `wages/<state>.json` and a human-readable `tools/build-report.md`. The app has no
+build step; this is the only generator, and it runs monthly rather than on demand.
+
+## Shape of the pipeline
+
+| Stage | Where | What it does |
+|---|---|---|
+| Fetch | `tools/fetch-data.sh` | Downloads O*NET and BLS files into `data/` |
+| Read | `tools/build-careers.mjs:36`, `:60` | Finds the header row in each sheet; tolerates O*NET's file renames |
+| Reduce | `:148` | One value per SOC code per O*NET element |
+| Features | `:301` | 17 raw 0-1 traits from activities, context, skills, knowledge |
+| Calibrate | `:357` | Rescales each trait to agree with `careers.js` |
+| Assemble | `:512` | One career object per occupation, then `OVERRIDES` (`:563`) |
+| Write | `:914`, `:960` | `wages/`, then `careers-bls.js` with its agreement footer |
+
+`careers-bls.js` is generated. Edit the generator or add an override; a hand edit is lost
+at the next rebuild.
+
+## Where the data comes from
+
+O*NET is downloaded live: `tools/fetch-data.sh` scrapes onetcenter.org for the newest database
+zip. The BLS files are **committed by hand** to `source-data/bls/`, because bls.gov blocks
+downloads from cloud servers; a direct download is still attempted first in case it works.
+
+> ⚠️ `data/` is gitignored and the fetch needs onetcenter.org and bls.gov, neither of which
+> this container's proxy allows. A local rebuild is therefore impossible from a cloud
+> session: `node tools/build-careers.mjs` fails on `ENOENT data/oews` and no amount of
+> `npm ci` fixes it. Let the workflow build it instead (see below) and read the diff.
+
+> ⚠️ The OEWS state file must be the **same May release** as the national one, and
+> `tools/fetch-data.sh` checks the year before using it. With no state file the build writes no
+> `wages/` folder at all, the app's fetch 404s and everyone sees national pay — nothing
+> breaks and nothing warns. `source-data/bls/` currently holds the national zip only.
+
+## How it reaches one number per occupation
+
+O*NET codes are SOC codes plus a suffix. `bySoc()` prefers the `.00` profile and falls
+back to the mean of the detailed profiles under that code, skipping rows O*NET marks
+"Recommend Suppress" or "Not Relevant" (`:163`). Gaps are then filled from the most
+specific SOC prefix that has a value, trying 6 characters then 5, 4, 3 — for `29-1240`
+that is `29-124`, `29-12`, `29-1`, `29-` (`:328`).
+
+> ⚠️ A career whose fingerprint was filled from group averages 6 or more times is tagged
+> `est: 1` (`:544`), and the app shows that. Deleting the tag does not make the data real;
+> a career with many gaps is a group average wearing an occupation's name.
+
+> ⚠️ Travel (`tr`), commission pay (`rp`) and "building your own thing" have no O*NET
+> measure. The first two come from SOC-prefix tables (`:292`, `:296`) where the **longest
+> matching prefix wins**, and `tr` defaults to 0.1, which `travelText` reads as "Rare". Add
+> a specific code rather than widening a family prefix.
+
+## Calibration against the hand-tuned careers
+
+Every O*NET-derived trait is rescaled by a straight-line fit from its raw value to the
+hand-tuned value, over the hand-tuned careers that list the same SOC code (`:357`). The
+fitted slope is used only where agreement is real: at r ≤ 0.3 the build instead matches
+the hand-tuned mean and spread, and the slope is clamped to 0.5-4. Traits with fewer than
+8 pairs pass through unscaled. The per-trait r is written to `careers-bls.js` as the
+`CAREERS_BLS_AGREEMENT` footer, which the app reads to discount noisy traits —
+see [[assessment-questions]].
+
+> ⚠️ `careers.js` is an input to this build, not just a parallel data file: editing a
+> hand-tuned career's `d` moves the scale every generated career is mapped onto. The push
+> trigger does not watch `careers.js`, so the change ships without a rebuild and the two
+> sets drift apart until something in `tools/` or `source-data/` triggers one.
+
+## Reviewed overrides
+
+`OVERRIDES` (`:563`) is a SOC-keyed table applied after the computed values, so a fix
+survives the monthly rebuild. Each entry carries its reason and the date it was researched.
+`pay` may be a function of that occupation's percentiles.
+
+> ⚠️ An override of `d` refreshes the travel and work-life labels built from it, but an
+> explicit `wlb` in the same entry wins. An override of `edu` recomputes `ease`, while an
+> explicit `ease` is kept as written. Set the label only when the computed one is wrong for
+> a reason the levels cannot express.
+
+> ⚠️ Careers with a `pay` override are **left out of `wages/` entirely**: the override
+> exists because the published percentiles are wrong for that occupation, and they are
+> wrong per state too. Local pay silently falls back to national for them.
+
+## Pay points
+
+Entry/mid/senior are the average of the 10th and 25th percentiles, the median, and the
+average of the 75th and 90th. Physicians and surgeons (`29-12[1-4]\d`) shift up one step,
+because their low percentiles include part-time and reduced-hours doctors.
+
+> ⚠️ BLS top-codes very high wages as `#`, which the build reads as `TOP = 239.2`
+> (`:83`). It is a floor, not a wage: a career showing `$239.2k+` may pay far more, and
+> averaging it with a real percentile understates nothing but means nothing either.
+
+## Running it
+
+The `Build career data` workflow runs on the 1st of each month, on `workflow_dispatch`,
+and on any push touching `tools/**`, `source-data/**` or the workflow file. It snapshots
+the exact source files to a force-pushed `career-data` branch, excluding files over 90 MB.
+
+> ⚠️ On `main` the workflow never commits to `main`: a changed result goes to
+> `data-refresh/<date>` with a pull request. On **any other branch it commits the rebuilt
+> `careers-bls.js` straight to that branch**, so a branch that only touched `tools/` can
+> gain a data commit you did not write. Fetch before pushing again.
+
+> ⚠️ The build step installs `tools/` dependencies with `npm ci` on every run, which is
+> why a browser-driving dev tool must not be added to `tools/package.json` —
+> see [[calibration-checks]].

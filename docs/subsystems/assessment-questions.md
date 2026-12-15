@@ -135,7 +135,7 @@ have, so a career with no research still gets an outlook from growth and opening
 `trustOf()` (`index.html:1222`) scales a generated career's work-style trait by how well
 that trait agrees with the 46 hand-tuned careers. The correlations come from the build, as
 the `CAREERS_BLS_AGREEMENT` footer of `careers-bls.js`; anything under r=0.3 is scaled
-down in proportion.
+down in proportion. How they are computed is in [[careers-data-build]].
 
 > ⚠️ `h` (long hours) agrees with the hand-tuned careers at r≈0.01 — it is noise, not
 > signal, even though it comes straight from O*NET's "Duration of Typical Work Week". It
