@@ -9,7 +9,7 @@ sources:
   - code: .github/workflows/build-careers.yml
   - code: source-data/bls/README.md
   - code: careers.js
-verified_at: 99e54bc
+verified_at: 48e703e
 ---
 
 # The career data build
@@ -17,7 +17,8 @@ verified_at: 99e54bc
 `tools/build-careers.mjs` turns public BLS and O*NET files into `careers-bls.js`: one
 career for every U.S. occupation BLS publishes an annual wage for, carrying the same keys
 as a hand-tuned career in `careers.js`, so the app scores both the same way. It also
-writes `wages/<state>.json` and a human-readable `tools/build-report.md`. The app has no
+writes `wages/<state>.json` -- which nothing fetches any more -- and a human-readable
+`tools/build-report.md`. The app has no
 build step; this is the only generator, and it runs monthly rather than on demand.
 
 ## Shape of the pipeline
@@ -46,10 +47,14 @@ downloads from cloud servers; a direct download is still attempted first in case
 > session: `node tools/build-careers.mjs` fails on `ENOENT data/oews` and no amount of
 > `npm ci` fixes it. Let the workflow build it instead (see below) and read the diff.
 
-> ⚠️ The OEWS state file must be the **same May release** as the national one, and
-> `tools/fetch-data.sh` checks the year before using it. With no state file the build writes no
-> `wages/` folder at all, the app's fetch 404s and everyone sees national pay — nothing
-> breaks and nothing warns. `source-data/bls/` currently holds the national zip only.
+> ⚠️ **The `wages/` output is dead weight: no code fetches it.** The app's state picker and
+> its local-pay lookups were removed (`48e703e`) because `source-data/bls/` has only the
+> national zip, so the build never wrote a `wages/` folder and the fetch 404'd for every
+> visitor. This build still reads an OEWS state file if one is dropped in, and
+> `tools/fetch-data.sh` still checks that it is the **same May release** as the national
+> one, but the files it writes are fetched by nothing. The code is kept because it is the
+> expensive half to rewrite; bringing local pay back needs the state file *and* new app
+> code. Until then, do not read a green build as evidence that local pay works.
 
 ## How it reaches one number per occupation
 
@@ -96,7 +101,8 @@ survives the monthly rebuild. Each entry carries its reason and the date it was 
 
 > ⚠️ Careers with a `pay` override are **left out of `wages/` entirely**: the override
 > exists because the published percentiles are wrong for that occupation, and they are
-> wrong per state too. Local pay silently falls back to national for them.
+> wrong per state too. This only matters if local pay is ever revived -- see the trap
+> above on `wages/` being fetched by nothing.
 
 ## Pay points
 

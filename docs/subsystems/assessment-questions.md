@@ -2,11 +2,11 @@
 title: Assessment questions and scoring
 type: subsystem
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 sources:
   - code: index.html
   - code: README.md
-verified_at: faa955c
+verified_at: 48e703e
 ---
 
 # Assessment questions and scoring
@@ -167,9 +167,16 @@ The ranking feeds dimensions at `index.html:1279`, by rank position.
 
 ## Check-in
 
-The state select (`index.html:1567`) is optional and changes no score by itself: picking
-one loads `wages/<code>.json` and swaps which pay numbers the scoring and the cards use.
-With no state, or no file for that state, national pay is used.
+Check-in collects the profile, not scored answers: name, career stage, years, education,
+job title, field, dream industry and a job they are curious about. Only `stage`, `years`,
+`edu` and `field` reach the scoring; the rest are for the AI summary and the résumé match.
+
+> ⚠️ Check-in used to carry a **state select** that swapped in that state's BLS wages. It
+> was removed (`48e703e`): the data was never added, so the fetch 404'd and the field sat
+> at "Loading Texas wages…" for every visitor. A profile saved before that still has a
+> stray `state` key — nothing reads it, and `Object.assign(blankProfile(), o.profile)`
+> leaves unknown keys alone, so it needs no migration. Do not re-add a profile field whose
+> data source is not in the repository yet.
 
 ## Checking a change
 

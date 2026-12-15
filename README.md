@@ -101,7 +101,6 @@ with `node tools/make-og.mjs` (needs Playwright installed).
 | `og.png` | The link preview image, built from `tools/og-image.html` |
 | `tools/` | The script that builds `careers-bls.js` and its download helper. Not published |
 | `source-data/bls/` | The BLS files the build uses (see [Career data](#career-data)). Not published |
-| `wages/` | Pay by state, one small file per state, generated from the OEWS state file. Fetched only when someone picks a state (see [Local pay](#local-pay)) |
 | `.github/workflows/build-careers.yml` | The GitHub Action that rebuilds `careers-bls.js` on GitHub's servers |
 | `wrangler.jsonc` | Tells Cloudflare the app's name and to serve this folder as static files (no server code) |
 | `.assetsignore` | Keeps `.git`, this README, the build tools, and the config files from being published with the app |
@@ -274,40 +273,27 @@ any other branch, it commits the rebuilt file to that branch.
 bls.gov blocks downloads from cloud servers, so the BLS files are added by
 hand to `source-data/bls/` once a year: the OEWS national zip (wages, released
 each spring), `occupation.xlsx` (projections, released each fall), and
-optionally the OEWS state zip for [local pay](#local-pay). Links are in
+optionally the OEWS state zip, which nothing fetches now (see [Local pay (removed)](#local-pay-removed)). Links are in
 `source-data/bls/README.md`.
 
 To build on your own computer instead: `bash tools/fetch-data.sh`, then
 `cd tools && npm ci && cd ..`, then `node tools/build-careers.mjs`.
 
-## Local pay
+## Local pay (removed)
 
-National pay is the default and stays the default. On Check-in there's an optional
-**"State you live in, or want to work in."** Pick one and every pay range on the page,
-the median on each card, and the pay side of the scoring switch to that state's wages
-from the same BLS release. Leave it alone and nothing changes. It also goes into the AI
-summary either way, so an assistant knows where you are.
+The app showed national pay only. There used to be an optional **"State you live in, or
+want to work in"** on Check-in that swapped in that state's wages, but the data behind it
+was never added: `source-data/bls/` has only the national OEWS file, so the build wrote no
+`wages/` folder, the fetch 404'd for every visitor, and the picker sat at "Loading Texas
+wages…" forever. The feature was removed rather than have the page promise something it
+could not do.
 
-The state numbers come from the **OEWS state file**, the same May release as the national
-one, added by hand to `source-data/bls/` (see that folder's README). From it the build
-writes:
-
-| File | Size | When it's fetched |
-| --- | --- | --- |
-| `wages/index.json` | <1 KB | Which states the build had data for, and the BLS year |
-| `wages/<code>.json` | ~25 KB | Only once someone picks that state |
-
-Each entry is `[entry, ~year 4, senior, p10, p25, median, p75, p90]` in thousands.
-Generated careers use their state's own percentiles with the same formula as the national
-numbers. Hand-tuned careers' pay is a judgment call rather than a BLS figure, so it's
-scaled by the state-to-national ratio of the median for the BLS job behind it, not
-replaced. Careers whose national pay is a [reviewed override](#career-data) are left out
-of the state files, because the override exists where the published percentiles are wrong
-for that job, and they're wrong per state too: those keep their national numbers.
-
-**If `source-data/bls/` has no state file**, the build writes no `wages/` folder. The
-state menu is still there and still feeds the AI summary, the fetch comes back empty, and
-every pay number stays national. Nothing else changes.
+`tools/build-careers.mjs` still knows how to read an OEWS **state file** and write
+`wages/<code>.json` from it, and `tools/fetch-data.sh` still checks its year. That code is
+dormant: with no state file in `source-data/bls/` it does nothing, and nothing in the app
+fetches `wages/` any more. It is kept because it is the expensive part to rewrite if local
+pay comes back. Bringing the feature back means adding the state file **and** putting the
+picker and the local-pay lookups back into `index.html`.
 
 ## Career research
 
