@@ -69,3 +69,22 @@ re-read against the code, so their `verified_at` was left alone.
 
 Still uncovered: the `research/` split (`tools/research.mjs`,
 `.github/workflows/split-research.yml`) and the app's own rendering and results pages.
+
+## 2026-12-14 -- saved answers from another build could brick the page
+
+Branch `fix/saved-answers-crash`, after a repo-wide audit. A `VALUES` key the running
+build does not have made three label lookups throw inside `render()`, and since the
+answers were already in storage a reload threw again at startup. Fixed at the boundary
+(`cleanAnswers`) rather than at the three call sites, so the invariant lives in one
+place; `restore` now draws before it saves, and a saved `state.page` past the end of
+`PAGES` is clamped.
+
+- [[assessment-questions]] -- a trap on the Values section: a `VALUES` key is not a local
+  edit, it meets saved answers in visitors' browsers, and what keeps that safe
+
+Body re-read against the code for [[assessment-questions]]; [[calibration-checks]] was
+read and its prose still holds (the change touches no question array, dimension or tool),
+so its `verified_at` moved alone.
+
+Still uncovered: the `research/` split (`tools/research.mjs`,
+`.github/workflows/split-research.yml`) and the app's own rendering and results pages.

@@ -2,11 +2,11 @@
 title: Assessment questions and scoring
 type: subsystem
 created: 2026-12-14
-updated: 2026-12-15
+updated: 2026-12-14
 sources:
   - code: index.html
   - code: README.md
-verified_at: ee1c760
+verified_at: 9d1fea7
 ---
 
 # Assessment questions and scoring
@@ -152,6 +152,18 @@ The ranking feeds dimensions at `index.html:1279`, by rank position.
 
 > ⚠️ Display splits each label on `" — "` and keeps the first part, so a label's short
 > form is whatever precedes the dash. A label with no dash is shown in full.
+
+> ⚠️ A `VALUES` key is not a local edit: it is stored in every visitor's browser and in
+> every backup they copied, so renaming or removing one meets saved answers from older
+> builds. Three places turn a key back into a label with `VALUES.find(...)[1]`, which
+> throws on a key this build does not have — inside `render()`, so the page stops
+> updating and looks frozen, and the answers are already in storage, so a reload throws
+> again at startup with "Start over" out of reach. `cleanAnswers` (`index.html:1463`) is
+> what stops this, by dropping unknown keys where saved answers enter the app. Keep the
+> three lookups behind it rather than guarding each one, and route any new place that
+> replaces `state.answers` through it. Removing a *section* does the same thing by
+> another route: a saved `state.page` past the end of `PAGES` throws before anything is
+> drawn, which is why the startup read clamps it (`index.html:1471`).
 
 ## Check-in
 

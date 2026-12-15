@@ -8,7 +8,7 @@ sources:
   - code: tools/personas.py
   - code: tools/check-directions.mjs
   - code: index.html
-verified_at: ee1c760
+verified_at: 9d1fea7
 ---
 
 # Checking a question or scoring change
