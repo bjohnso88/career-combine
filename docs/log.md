@@ -266,3 +266,20 @@ the same subjects and a similar interest code with a "Because you liked X" line.
 
 Pages updated: [[assessment-questions]], [[calibration-checks]]; [[results-and-research]]
 re-read, `verified_at` moved.
+
+## 2026-12-17 — Resume skill false matches and Check-in copy
+
+On `claude/focused-archimedes-w7tn4x`. Single words in `SK` awarded skills to unrelated resumes:
+an IT help-desk line about "staff and students", a "ticketing system" and "classroom technology"
+came back as Teaching and Events. Replaced with specific phrases for teaching, events, lab,
+risk and troubleshooting; no id renamed. Other single words that could be argued either way were
+listed rather than changed. The Check-in heading now says the resume unlocks stepping-stone jobs
+and only nudges the ranking, since resume skills are about 6% of the score.
+
+- New `tools/check-skills.mjs`, in the check-scoring workflow: 5 of 11 lines fail on `main`, all
+  pass after.
+- Checks: personas 21/21 and calibrate.py identical before and after (neither gives a resume),
+  check-directions ok.
+
+Pages updated: [[assessment-questions]], [[calibration-checks]]; [[results-and-research]]
+re-read, `verified_at` moved.
