@@ -227,12 +227,21 @@ footer a{color:var(--navy)}
   h2.sec{font-size:1.8rem}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-@media print{header.top,.nav,footer,.noprint,details.note{display:none!important}.res,.panel{break-inside:avoid}}
+@media print{header.top,.nav,footer,.noprint,details.note{display:none!important}.res,.panel{break-inside:avoid}.res .rsch summary{list-style:none}}
 body.pdfmode #app{width:980px;max-width:none}
 body.pdfmode .res,body.pdfmode .panel,body.pdfmode .card{break-inside:avoid;page-break-inside:avoid}
 body.pdfmode .res .body{grid-template-columns:1fr 1fr;gap:6px 24px}
 body.pdfmode .res .body>*{grid-column:1/-1}
+/* Only the unclassed pair -- "Why it fits" and "Watch out for" -- sits two-up. */
 body.pdfmode .res .body>div:not([class]){grid-column:auto}
+body.pdfmode .res .body>.rschwrap{grid-column:1/-1}
+/* html2canvas paints a closed <details> body instead of hiding it, and the grid has given that
+   body no height, so it lands on top of whatever follows -- the match-score line. The deeper look
+   is therefore opened for the PDF and laid out as an ordinary full-width block. */
+body.pdfmode .res .rsch{display:block}
+body.pdfmode .res .rsch summary{list-style:none;display:block;margin-bottom:2px}
+body.pdfmode .res .rsch summary::-webkit-details-marker{display:none}
+body.pdfmode .res .rsch p{margin:3px 0;break-inside:avoid}
 body.pdfmode .noprint,body.pdfmode .nav,body.pdfmode details.note,body.pdfmode .live,body.pdfmode #sumtext,body.pdfmode .pdf-hide{display:none!important}
 </style>
 </head>
@@ -1220,6 +1229,15 @@ const SPEC={c:[2,1,.15],tr:[1.4,1,.8],s:[1.8,1,.35],cu:[1,1,.7],l:[.9,.6,1],au:[
 const AGREE_MIN=.3;
 const GEN_AGREE=typeof CAREERS_BLS_AGREEMENT!=="undefined"?CAREERS_BLS_AGREEMENT:{h:0,au:.16,v:.24};
 const trustOf=(car,k)=>{if(!car.gen)return 1;const r=GEN_AGREE[k];return r==null||r>=AGREE_MIN?1:Math.max(.2,r/AGREE_MIN)};
+/* Which interest, personality and values answers feed which work-style trait, and how hard:
+   [trait, source key, weight, invert?]. Kept as tables rather than inline calls so that
+   dimCeiling() can total the evidence a trait could ever collect from the same source of truth. */
+const FEED_RI=[["th","R",1],["o","R",.4],["da","I",.6],["w","A",.5],["pr","A",.3],["cu","S",1],["pr","S",.3],["pu","S",.6],["s","E",1],["l","E",.6],["en","E",.4],["da","C",.5]];
+const FEED_B5=[["cu","E",.6],["pr","E",.6],["s","E",.4],["l","E",.3],["p","N",.7,1],["v","O",.5],["au","O",.3],["pu","A",.3]];
+const FEED_VAL=[["pay","pay",3],["au","ind",1.5],["l","ach",.5],["p","ach",.4],["pr","rec",.5],["l","rec",.5],["cu","rel",.6],["rp","sup",.6,1],["v","var",1],["tr","var",.7],["pu","pur",2],["h","bal",.8,1],["au","bal",.5]];
+/* Under this much of its own evidence, a trait is too thinly answered to put into words, raise a
+   "Watch out for" line about, or subtract points for. */
+const TRAIT_MIN=.5;
 const RNAME={R:"Building",I:"Investigating",A:"Creating",S:"Helping",E:"Persuading",C:"Organizing"};
 const RDESC={R:"hands-on work with tools, equipment, and physical things",I:"figuring things out, analysis, research",A:"design, writing, creative work",S:"teaching, helping, caring for people",E:"leading, selling, persuading, taking risks",C:"organizing, data accuracy, process"};
 const B5NAME={O:"Openness",C:"Conscientiousness",E:"Extraversion",A:"Agreeableness",N:"Emotional steadiness"};
@@ -1229,6 +1247,12 @@ const EDU_NEED=["no degree","a certificate or license","a bachelor's degree","a 
 const STAGES={student:"Student / about to graduate",early:"Early career (0–3 yrs)",established:"Established (3–10 yrs)",seasoned:"Seasoned (10+ yrs)",changer:"Changing careers / returning"};
 const YEARS={"0.5":"Under 1 year","2":"1–3 years","5":"3–7 years","10":"7–15 years","18":"15+ years"};
 
+/* Skills nearly every job asks for. They still count on a resume, but matching three of them is
+   not the same evidence as matching three skills specific to the work, so they are worth less. */
+const SK_GENERIC=new Set(["customer","leadership","training","documentation"]);
+const skWeight=k=>SK_GENERIC.has(k)?.4:1;
+/* Cover this share of a career's skill weight and the resume match reads 100%. */
+const SK_COVER=.6;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 const pct=x=>x==null?"–":Math.round(x*100);
@@ -1238,9 +1262,24 @@ function mySkills(){
   return new Set([...(p.auto||[]),...(p.manual||[])].filter(id=>SK[id]&&!(p.off||[]).includes(id)));
 }
 
+/* The most weight one item could add to each trait, whatever answer it gets. compute() totals this
+   over the items a person skipped, so a trait can be scored on the share of its own evidence that
+   actually arrived. A two-sided question counts once: picking either side answers it, and a side
+   that awards nothing for a trait is an answer about that trait too, not a gap. */
+const ITEM_POT=new Map();
+function itemPotential(it){
+  if(ITEM_POT.has(it))return ITEM_POT.get(it);
+  const m={}, take=(k,w)=>{m[k]=Math.max(m[k]||0,w)};
+  if(it.t==="tf"||it.t==="ab"){for(const o of (it.t==="tf"?[it.T,it.F]:[it.A,it.B]))if(o)for(const k in o)take(k,1)}
+  else if(it.t==="sjt"||it.t==="mc"){for(const o of it.opts){const e=o&&o[1];if(e)for(const k in e)take(k,1)}}
+  else if(it.t==="sl"&&it.ev){it.ev(it.def!=null?it.def:it.min||0,(k,v,w=1)=>take(k,w))}
+  ITEM_POT.set(it,m); return m;
+}
 function compute(){
   const A=state.answers, ev={};
   const add=(k,v,w=1)=>{(ev[k]=ev[k]||[]).push([clamp(v),w])};
+  // Weight each trait could have had from questions that were skipped.
+  const miss={}, gap=o=>{for(const k in o)miss[k]=(miss[k]||0)+o[k]};
   const addObj=o=>{if(o)for(const k in o)add(k,o[k],1)};
   const ri={R:[],I:[],A:[],S:[],E:[],C:[]}, b5={O:[],C:[],E:[],A:[],N:[]}, ab={R:[],I:[],A:[],S:[],E:[],C:[]}, gaps=[];
   let answered=0;
@@ -1253,7 +1292,7 @@ function compute(){
       if(e!=null&&s!=null){answered++;gaps.push({text:T(itemText(it)),ri:it.ri,e,s})}
       continue;
     }
-    if(val===undefined||val===null||val==="")continue;
+    if(val===undefined||val===null||val===""){gap(itemPotential(it));continue}
     if(it.t!=="open")answered++;
     if(it.t==="lik"){const x=(val-1)/4; b5[it.b5].push(it.k>0?x:1-x);}
     else if(it.t==="tf")addObj(val==="t"?it.T:it.F);
@@ -1270,24 +1309,25 @@ function compute(){
   for(const k in ab)AB[k]=mean(ab[k]);
   const b5N=Object.values(b5).reduce((s,a)=>s+a.length,0);
   for(const k in b5)B[k]=mean(b5[k]);
-  const feed=(k,v,w)=>{if(v!=null)add(k,v,w)};
   // Interests and personality feed the work-style traits with modest weights
-  feed("th",R.R,1);feed("o",R.R,.4);feed("da",R.I,.6);feed("w",R.A,.5);feed("pr",R.A,.3);
-  feed("cu",R.S,1);feed("pr",R.S,.3);feed("pu",R.S,.6);feed("s",R.E,1);feed("l",R.E,.6);feed("en",R.E,.4);feed("da",R.C,.5);
-  feed("cu",B.E,.6);feed("pr",B.E,.6);feed("s",B.E,.4);feed("l",B.E,.3);feed("p",B.N==null?null:1-B.N,.7);feed("v",B.O,.5);feed("au",B.O,.3);feed("pu",B.A,.3);
+  const feed=(k,v,w,inv)=>{if(v==null)miss[k]=(miss[k]||0)+w;else add(k,inv?1-v:v,w)};
+  for(const [k,src,w,inv] of FEED_RI)feed(k,R[src],w,inv);
+  for(const [k,src,w,inv] of FEED_B5)feed(k,B[src],w,inv);
   // Values ranking
   const order=A.rank_values;
-  if(Array.isArray(order)){
-    const sc=k=>{const i=order.indexOf(k);return i<0?.5:(order.length-1-i)/(order.length-1)};
-    add("pay",sc("pay"),3);add("au",sc("ind"),1.5);add("l",sc("ach"),.5);add("p",sc("ach"),.4);
-    add("pr",sc("rec"),.5);add("l",sc("rec"),.5);add("cu",sc("rel"),.6);add("rp",1-sc("sup"),.6);
-    add("v",sc("var"),1);add("tr",sc("var"),.7);add("pu",sc("pur"),2);
-    add("h",1-sc("bal"),.8);add("au",sc("bal"),.5);
-  }
-  const D={}, skip=new Set();
+  const sc=Array.isArray(order)?k=>{const i=order.indexOf(k);return i<0?.5:(order.length-1-i)/(order.length-1)}:()=>null;
+  for(const [k,src,w,inv] of FEED_VAL)feed(k,sc(src),w,inv);
+  // A trait is worth the share of its own evidence that actually arrived: answer everything that
+  // feeds it and it is believed in full, skip most of it and the reading is pulled toward .5 in
+  // proportion. One stray scenario answer can no longer read as "wants no travel at all" when the
+  // travel slider was never touched.
+  const D={}, trust={}, skip=new Set();
   for(const k of [...Object.keys(DIMS),"pay","pat"]){
-    const e=ev[k]; if(!e){D[k]=.5;if(!["pay","pat"].includes(k))skip.add(k);continue}
-    let s=0,w=0; for(const [v,ww] of e){s+=v*ww;w+=ww} D[k]=s/w;
+    const e=ev[k];
+    if(!e){D[k]=.5;trust[k]=0;if(!["pay","pat"].includes(k))skip.add(k);continue}
+    let s=0,w=0; for(const [v,ww] of e){s+=v*ww;w+=ww}
+    const t=clamp(w/(w+(miss[k]||0)));
+    trust[k]=t; D[k]=.5+(s/w-.5)*t;
   }
   const boost={};
   for(const it of fieldItems()){const v=A[it.id];if(v==null)continue;for(const [c,w] of Object.entries(it.opts[v][3]||{}))boost[c]=(boost[c]||0)+w}
@@ -1305,7 +1345,7 @@ function compute(){
   const nDims=Object.keys(DIMS).filter(k=>!skip.has(k)).length;
   // Confidence grows with answers: early scores stay close to the middle so a few answers can't look like a sure thing.
   const totalQ=allItems().filter(i=>i.t!=="open").length, conf=Math.min(1,.35+.65*answered/(totalQ*.75));
-  return {R,B,D,skip,nDims,conf,riN,b5N,AB,abN,gaps,minPay,minSet,target,targetSet,secure,curEdu,allowEdu,boost,sch,subs:Array.isArray(A.subjects)?A.subjects.filter(k=>k in SUBJ_LABEL):[],skills:mySkills(),answered,total:allItems().filter(i=>i.t!=="open").length};
+  return {R,B,D,trust,skip,nDims,conf,riN,b5N,AB,abN,gaps,minPay,minSet,target,targetSet,secure,curEdu,allowEdu,boost,sch,subs:Array.isArray(A.subjects)?A.subjects.filter(k=>k in SUBJ_LABEL):[],skills:mySkills(),answered,total:allItems().filter(i=>i.t!=="open").length};
 }
 
 // A career's interest profile: the full O*NET profile for generated careers (careers-bls.js),
@@ -1348,7 +1388,9 @@ function scoreCareer(car,P){
   const spec=Object.assign({},SPEC,{en:[.3+.9*(car.d.en||0),1,1]});
   for(const k in spec){
     if(P.skip.has(k))continue;
-    const [w0,ov,un]=spec[k], w=w0*trustOf(car,k), cd=car.d[k]||0, ud=U[k], diff=cd-ud;
+    // Two separate discounts: how far this career's trait can be trusted (trustOf, generated
+    // careers) and how much of this trait the person actually answered (P.trust).
+    const [w0,ov,un]=spec[k], w=w0*trustOf(car,k)*(P.trust[k]??1), cd=car.d[k]||0, ud=U[k], diff=cd-ud;
     if(!w)continue;
     const p=w*(diff>0?diff*ov:-diff*un);
     pen+=p; wsum+=w; parts.push({k,cd,ud,p,w,diff,trust:w/w0});
@@ -1363,7 +1405,14 @@ function scoreCareer(car,P){
   let ability=null; if(P.abN>=6){const vals=Object.values(P.AB).filter(v=>v!=null),avg=mean(vals),Af={};for(const k in P.AB)Af[k]=P.AB[k]??avg;ability=(cosineCentered(Af,careerRI(car))+1)/2}
   const hit=car.sk.filter(s=>P.skills.has(s)), hasSk=P.skills.size>=3;
   // Careers with no listed core skills (some generated ones) get no resume score rather than 0/0.
-  const skillFit=hasSk&&car.sk.length?clamp(hit.length/Math.min(3,car.sk.length)):null;
+  // Otherwise: the share of this career's skills your resume covers, weighted so that skills
+  // almost every job wants count for less than the ones that are specific to the work. Full marks
+  // at SK_COVER of the weight rather than all of it -- nobody arrives with the whole list.
+  let skillFit=null;
+  if(hasSk&&car.sk.length){
+    const tot=car.sk.reduce((a,k)=>a+skWeight(k),0);
+    skillFit=tot?clamp(hit.reduce((a,k)=>a+skWeight(k),0)/(SK_COVER*tot)):null;
+  }
   // Blend only the parts we have evidence for. Work style counts more as more traits get answered.
   // Subject areas: how much the career is about something the person picked (only when they picked any).
   let subjFit=null, subjTop=null;
@@ -1382,14 +1431,17 @@ function scoreCareer(car,P){
   const cw=comp.reduce((a,[,w])=>a+w,0);
   let total=cw?comp.reduce((a,[v,w])=>a+v*w,0)/cw:.5;
   const flags=[];
-  if(car.d.c>=.55&&U.c<=.35){total-=.08;flags.push("Needs regular coding, more than you said you want")}
-  if(car.d.s>=.7&&U.s<=.3){total-=.08;flags.push("Heavy selling, which you said you'd rather avoid")}
-  if(car.d.rp>=.6&&U.rp<=.25){total-=.06;flags.push("A big chunk of pay is commission")}
-  if(car.d.tr>=.6&&U.tr<=.2){total-=.06;flags.push("Lots of travel, more than you want")}
-  if(car.d.tr<=.15&&U.tr>=.7){total-=.03;flags.push("Almost no travel, and you want a lot")}
-  if(car.d.h>=.8&&U.h<=.3&&trustOf(car,"h")===1){total-=.05;flags.push("Long hours are common")}
+  // A dealbreaker is only worth raising about a trait the person actually told us about: with the
+  // travel slider skipped, one scenario answer must not produce "Lots of travel, more than you want".
+  const told_=k=>(P.trust[k]??1)>=TRAIT_MIN;
+  if(told_("c")&&car.d.c>=.55&&U.c<=.35){total-=.08;flags.push("Needs regular coding, more than you said you want")}
+  if(told_("s")&&car.d.s>=.7&&U.s<=.3){total-=.08;flags.push("Heavy selling, which you said you'd rather avoid")}
+  if(told_("rp")&&car.d.rp>=.6&&U.rp<=.25){total-=.06;flags.push("A big chunk of pay is commission")}
+  if(told_("tr")&&car.d.tr>=.6&&U.tr<=.2){total-=.06;flags.push("Lots of travel, more than you want")}
+  if(told_("tr")&&car.d.tr<=.15&&U.tr>=.7){total-=.03;flags.push("Almost no travel, and you want a lot")}
+  if(told_("h")&&car.d.h>=.8&&U.h<=.3&&trustOf(car,"h")===1){total-=.05;flags.push("Long hours are common")}
   if(P.minSet&&cpay[0]<P.minPay-10){total-=.04;flags.push("Typical starting pay ($"+cpay[0]+"k) is under your minimum ($"+P.minPay+"k)")}
-  if(car.ease==="Hard"&&U.pat<.35){total-=.03;flags.push("Hard to break into; expect a multi-year path")}
+  if(told_("pat")&&car.ease==="Hard"&&U.pat<.35){total-=.03;flags.push("Hard to break into; expect a multi-year path")}
   if(P.allowEdu!=null&&car.edu>P.allowEdu){total-=.05*(car.edu-P.allowEdu);flags.push("Usually needs "+EDU_NEED[car.edu]+", more school than you said you'd take on")}
   // BLS says some jobs (most managers, for example) are usually reached after years in a related job.
   // Someone changing careers has years of work, but not in a job related to this one, so their
@@ -1425,7 +1477,9 @@ function scoreCareer(car,P){
   if(fb<=-.05)flags.push("Clashes with what you said about "+FIELDQ[curField()].name);
   // reasons
   // Only call it a reason when you clearly lean that way (.7+), not for middle-of-the-road answers.
-  const told=parts.filter(x=>x.trust>=.5); // traits worth putting in words
+  // x.trust is w/w0, so it already carries both discounts: a trait is worth putting in words only
+  // when this career's reading of it is solid AND the person answered enough of its questions.
+  const told=parts.filter(x=>x.trust>=TRAIT_MIN);
   const pros=told.filter(x=>x.cd>=.6&&x.ud>=.7).sort((a,b)=>b.w*Math.min(b.cd,b.ud)-a.w*Math.min(a.cd,a.ud)).slice(0,2)
     .map(x=>PRO_TEXT[x.k]||"You want "+DIMS[x.k]+", and this role is heavy on it.");
   const lows=told.filter(x=>["c","s","rp","h","tr"].includes(x.k)&&x.cd<=.25&&x.ud<=.3).slice(0,1)
@@ -1615,7 +1669,9 @@ const JSPDF=['https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js','s
 const HTML2CANVAS=['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js','sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H'];
 async function downloadPdf(btn){
   const label=btn?btn.textContent:"", root=document.documentElement, prevTheme=root.getAttribute("data-theme");
-  const closed=[...app.querySelectorAll("details.res:not([open]),details.method:not([open])")];
+  // details.rsch is in here too: html2canvas draws a collapsed <details> body anyway, over the
+  // top of the next block, so it has to be genuinely open and laid out while the page is captured.
+  const closed=[...app.querySelectorAll("details.res:not([open]),details.method:not([open]),details.rsch:not([open])")];
   if(btn){btn.disabled=true;btn.textContent="Making your PDF…"}
   try{
     if(!window.jspdf)await loadScript(JSPDF);
@@ -2053,7 +2109,7 @@ function resultCard(s,rank,open,g){
   (mySkillsCount()?'<div class="small"><strong>Skills to build:</strong> '+(s.gapsSk.length?esc(s.gapsSk.slice(0,3).map(k=>SK[k][0]).join(", ")):"none of the core ones — go deeper")+'</div>':'')+
   '<div class="small"><strong>Search for:</strong> '+esc(c.titles)+'</div>'+(c.step?'<div class="small"><strong>'+(c.gen?'Path in':'First move')+':</strong> '+esc(c.step)+'</div>':'')+
   (more.length?'<div class="small"><strong>BLS splits this into '+(more.length+1)+' jobs</strong>, each scored on its own and folded into one card here: '+[s,...more].map(x=>'<button type="button" class="linkbtn" data-find="'+esc(x.car.n)+'">'+esc(x.car.n)+'</button> '+x.fit+'%').join(' · ')+'. Everything below is for '+esc(c.n)+'.</div>':'')+
-  blsBlock(c)+'<div data-rid="'+esc(c.id)+'">'+researchBlock(c)+'</div>'+relBlock(c)+
+  blsBlock(c)+'<div class="rschwrap" data-rid="'+esc(c.id)+'">'+researchBlock(c)+'</div>'+relBlock(c)+
   (c.gen?'<div class="small">'+(c.est?'This job has little O*NET data, so much of its profile is estimated from similar jobs. ':'')+'Profile computed from O*NET job data'+(aiLabel(c)==="Not rated yet"?'; AI exposure not rated yet.':'.')+'</div>':'')+
   '<div class="small">'+[["Interest match",s.interest],["ability match",s.ability],["resume match",s.skillFit],["subject match",s.subjFit],["work-style match",s.dimSim],["pay match",s.payFit],["outlook",s.outlook&&s.outlook.v]].filter(x=>x[1]!=null).map(x=>x[0]+' '+pct(x[1])).join(' · ').replace(/^./,c=>c.toUpperCase())+'</div></div></details>';
 }
