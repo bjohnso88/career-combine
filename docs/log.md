@@ -224,3 +224,22 @@ re-checked afterwards.
 
 - [[results-and-research]] -- two traps: why `check` cannot simply be moved above `split`,
   and that the ordering is about diagnosis rather than safety
+
+## 2026-12-17 — Trait trust, resume-match coverage, PDF overlap
+
+Three of four scoring/layout defects fixed on `claude/quirky-pascal-av9qmk` (PR #87).
+
+- Every work-style trait now carries `P.trust`, the share of its own evidence that arrived.
+  Thinly answered traits are pulled toward the middle, weigh less in the work-style penalty,
+  and raise no flag or reason. Travel was the motivating case: two real sources, so skipping
+  the slider let one scenario answer set it to 0 or 1.
+- `skillFit` is now coverage of a career's skill weight, with generic skills discounted,
+  instead of 100% for any three hits.
+- PDF: html2canvas paints collapsed `<details>` bodies, which put the "Deeper look" text over
+  the match-score line. Fixed by opening it for the capture and giving the wrapper a class.
+- New persona `Early-career IT help desk`, which skips the travel slider.
+- Checks: personas 18/18 → 19/19, check-directions ok both times, calibrate.py identical to
+  the digit (it answers everything, so trust is 1 everywhere — that was the intended result).
+
+Pages updated: [[assessment-questions]], [[calibration-checks]], [[results-and-research]].
+Still open: subject picks lifting far-field careers; variants simulated, awaiting a decision.
