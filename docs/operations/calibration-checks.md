@@ -103,7 +103,8 @@ server on a random port and load the page from it.
 - `NODE_PATH=/opt/node-tools/node_modules node tools/check-skills.mjs` — runs the page's own
   `detectSkills` on invented resume lines and exits non-zero if a known false match comes back
   (Teaching from "staff and students", Events from "ticketing system", Lab work from "computer
-  lab") or a real one stops matching. On `main` before `e56b1ad` it failed 5 of 11 lines.
+  lab", Events from "security events", Device admin from "cleaned windows") or a real one stops
+  matching. On `main` before `e56b1ad` it failed 5 of its first 11 lines.
 
 > ⚠️ Every "must not match" line in `check-skills.mjs` has a "must match" twin. Without it the
 > cheapest fix for a false match is deleting the pattern, and the check would pass on a

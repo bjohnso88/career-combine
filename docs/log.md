@@ -283,3 +283,9 @@ and only nudges the ranking, since resume skills are about 6% of the score.
 
 Pages updated: [[assessment-questions]], [[calibration-checks]]; [[results-and-research]]
 re-read, `verified_at` moved.
+
+Follow-up, same day: `event*` and `windows` tightened as well, at the maintainer's request. Bare
+`event*` matched "security events" and the SIEM expansion; bare `windows` matched "cleaned
+windows". Both are now phrase lists, with the common real phrasings ("coordinated events",
+"events a year", "Windows support", "deployed Windows") added back after a probe. check-skills
+grew to 17 lines; personas 21/21 and calibrate.py still identical to `main`.

@@ -251,11 +251,18 @@ One matching pattern is enough to award the skill, and the person sees it as a c
 > ⚠️ Change the patterns, never the ids. `CAREERS_HAND`, the generated careers, `STEPS` and
 > `SK_GENERIC` all refer to `SK` ids, and a renamed one silently stops matching.
 
-> ⚠️ Known single words left alone because tightening them costs real matches: `event*`
-> ("security events"), `windows` ("cleaned windows"), `manager` ("Configuration Manager"),
+> ⚠️ `event*` and `windows` were tightened too, and are the two where recall is most at risk:
+> bare `event*` matched "security events" and "security information and event management", and
+> bare `windows` matched "cleaned windows". Both are now lists of phrases ("event coordinator",
+> "coordinated events", "events a year", "Windows 11", "Windows support", "Windows and Mac…").
+> A phrasing not on the list no longer matches: "Ran 12 events" gets no Events chip, "Windows
+> help for teachers" no Device chip. When a real resume misses, add the phrase and a
+> `check-skills.mjs` line for it. Do not add `event manag*`: it matches the SIEM expansion.
+
+> ⚠️ Known single words left alone because tightening them costs real matches: `manager` ("Configuration Manager"),
 > `imaging` (medical imaging), `court` ("basketball court"), `hr` ("24 hr"), `records`
 > ("school records"), `diagnos*` (clinical), `writ*`, `client*`, `security`, `substitute`.
-> Each is listed on the pull request that fixed the others (`e56b1ad`).
+> Each is listed on bjohnso88/career-combine#89, which fixed the others.
 
 ## Values
 
