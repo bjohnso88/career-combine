@@ -7,7 +7,7 @@ sources:
   - code: index.html
   - code: README.md
   - code: tools/check-skills.mjs
-verified_at: e56b1ad
+verified_at: b7f0766
 ---
 
 # Assessment questions and scoring

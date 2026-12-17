@@ -10,7 +10,7 @@ sources:
   - code: tools/check-skills.mjs
   - code: index.html
   - code: .github/workflows/check-scoring.yml
-verified_at: e56b1ad
+verified_at: b7f0766
 ---
 
 # Checking a question or scoring change
