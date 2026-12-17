@@ -1113,8 +1113,8 @@ const SK={
   networking:['Networking','network*|tcp/ip|dns|dhcp|vpn|firewall*|cisco|wi-fi|wifi'],
   security:['Cybersecurity','cybersecurity|security|siem|splunk|vulnerabilit*|incident response|security\\+|phishing|mfa'],
   compliance:['Compliance & audit','complian*|audit*|sox|hipaa|ferpa|gdpr|nist|regulator*|controls'],
-  risk:['Risk management','risk*'],
-  troubleshooting:['Troubleshooting','troubleshoot*|diagnos*|help desk|helpdesk|technical support|tech support|ticket*'],
+  risk:['Risk management','risk management|risk assess*|risk analy*|risk mitigat*|risk register*|risk model*|risk control*|risk and compliance|credit risk|operational risk|enterprise risk|market risk'],
+  troubleshooting:['Troubleshooting','troubleshoot*|diagnos*|help desk|helpdesk|technical support|tech support|ticketing system*|support ticket*|service ticket*|help desk ticket*|ticket queue*|resolved tickets|closed tickets'],
   endpoint:['Device & account admin','windows|macos|active directory|intune|jamf|google admin|microsoft 365|office 365|chromebook*|imaging'],
   customer:['Customer service','customer*|client*|guest*|patron*'],
   communication:['Communication','communicat*|collaborat*|stakeholder*|cross-functional'],
@@ -1140,7 +1140,7 @@ const SK={
   finance:['Finance','financ*|valuation|fp&a|investment*|portfolio*|banking'],
   accounting:['Accounting','accounting|accounts payable|accounts receivable|bookkeep*|quickbooks|reconcil*|general ledger|gaap|tax*'],
   training:['Training & coaching','training|trained|onboard*|workshop*|coach*|tutor*'],
-  teaching:['Teaching','teach*|instructor|lesson plan*|classroom|students|educator|substitute'],
+  teaching:['Teaching','teach*|taught|instructor|lesson plan*|classroom management|classroom instruction|educator|substitute'],
   curriculum:['Curriculum & e-learning','curricul*|instructional design|e-learning|elearning|articulate|storyline|lms'],
   recruiting:['Recruiting','recruit*|talent acquisition|hiring|sourcing|candidates'],
   hr:['HR','human resources|hr|payroll|benefits administration|employee relations'],
@@ -1151,10 +1151,10 @@ const SK={
   cad:['CAD / drafting','cad|autocad|solidworks|revit|blueprint*|drafting'],
   engineering:['Engineering','engineering|circuit*|matlab|mechanical design'],
   research:['Research','research*|literature review|survey*'],
-  lab:['Lab work','laboratory|lab|experiment*|pcr|assay*'],
+  lab:['Lab work','laboratory|lab tech*|lab assistant*|lab analyst*|lab work|lab test*|lab result*|lab equipment|wet lab|research lab|clinical lab|experiment*|pcr|assay*'],
   legal:['Legal','legal|paralegal|litigation|court|attorney|case files'],
   policy:['Policy & public sector','policy|policies|legislat*|government|public sector|nonprofit|grant*'],
-  events:['Events','event*|tournament*|ticketing|venue*|game day|banquet*'],
+  events:['Events','event*|tournament*|event ticketing|ticket sales|box office|venue*|game day|banquet*'],
   sports:['Sports','sports|athletic*|hockey|football|basketball|baseball|soccer|referee*']
 };
 const SK_RX={};
@@ -1768,7 +1768,8 @@ function opts(map,cur){return '<option value="">Choose…</option>'+Object.entri
 function renderCheckin(){
   const pr=state.profile;
   app.innerHTML='<div class="kicker">Section 1 of '+PAGES.length+'</div><h2 class="sec">Check-in</h2><p class="lede">'+esc(PAGES[0].lede)+'</p>'+
-  '<div class="q"><div class="qn">Resume (optional, but it sharpens your results)</div>'+
+  '<div class="q"><div class="qn">Resume (optional, unlocks your stepping-stone jobs)</div>'+
+   '<div class="small" style="margin-bottom:10px">It also fills in your experience and education below if they\'re blank, and only nudges the career ranking.</div>'+
    '<div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload resume file"><strong>Drop a PDF, Word (.docx), or text file</strong><span class="small">or click to choose one</span></div>'+
    '<input type="file" id="file" accept=".pdf,.docx,.txt,.md" hidden>'+
    '<div class="status" id="fileStatus" role="status">'+(pr.resume?'Resume loaded ('+pr.resume.length.toLocaleString()+' characters).':'')+'</div>'+
