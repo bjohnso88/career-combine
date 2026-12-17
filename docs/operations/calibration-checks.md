@@ -2,14 +2,14 @@
 title: Checking a question or scoring change
 type: operation
 created: 2026-12-14
-updated: 2026-12-15
+updated: 2026-12-17
 sources:
   - code: tools/calibrate.py
   - code: tools/personas.py
   - code: tools/check-directions.mjs
   - code: index.html
   - code: .github/workflows/check-scoring.yml
-verified_at: a5d8625
+verified_at: 07ea48e
 ---
 
 # Checking a question or scoring change
@@ -71,10 +71,15 @@ server on a random port and load the page from it.
 - `python3 tools/calibrate.py index.html 5 --verbose` — answers every question as an
   ideal fit for each career, then reports where that career ranks. `--verbose` also
   writes `tools/.calibrate-ranks.json` so two runs can be diffed.
-- `python3 tools/personas.py` — 18 realistic people, checks that a sensible career lands
+- `python3 tools/personas.py` — 19 realistic people, checks that a sensible career lands
   in each one's **top 3**, counting a career folded into a family card as the card it is
   folded into. A persona may also assert `no_flag`, a "Watch out for" line that must not
   appear. Each line prints the top-10 fit spread.
+
+> ⚠️ A persona answers only the sliders listed in its `sl` dict; one left out is **unanswered**,
+> not defaulted. That is how a persona exercises a skipped question — `Early-career IT help
+> desk` omits `s_travel` on purpose — so adding a slider to `sl` to "complete" a persona
+> silently removes the case it was written for.
 - `NODE_PATH=/opt/node-tools/node_modules node tools/check-directions.mjs` — walks every
   field's `FIELDQ` section, checks that each direction can be made to win and that every
   `{token}` resolves in every field, and exits non-zero if not. Covers what calibration
@@ -98,6 +103,19 @@ Band and gap are stable under ties. Rank is still printed so older runs compare.
 > is an object (`band`, `gap`, `fit`, `rank`, `tied`), not the bare rank it used to be.
 > A script that diffs two runs by reading the value as a number silently compares
 > objects and reports everything as changed.
+
+> ⚠️ **Calibration never picks more than three subjects** (`tools/calibrate.py:53` takes the
+> career's top three tags at `.6` or above), so the subject-breadth shrink in
+> [[assessment-questions]] never engages in a calibration run and cannot be measured by one.
+> The personas are again the only tool that sees it.
+
+> ⚠️ **Calibration is blind to trait trust, by construction.** It answers every question, so
+> every trait scores trust 1.00 and the damping in [[assessment-questions]] changes nothing it
+> measures. A change to how thinly answered traits are treated that reports "0 careers changed"
+> has been checked only for side effects; the personas, which skip questions the way people do,
+> are the only tool that sees it. Conversely, a calibration run that *does* move after such a
+> change means the trust maths is leaking into fully answered profiles — treat that as the bug,
+> not as the measurement.
 
 > ⚠️ Calibration answers the job-security slider `s_secure` at 0, on purpose. Outlook is
 > a property of the occupation (BLS growth, openings, AI exposure), not of the fit

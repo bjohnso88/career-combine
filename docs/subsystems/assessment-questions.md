@@ -2,11 +2,11 @@
 title: Assessment questions and scoring
 type: subsystem
 created: 2026-12-14
-updated: 2026-12-15
+updated: 2026-12-17
 sources:
   - code: index.html
   - code: README.md
-verified_at: 48e703e
+verified_at: 07ea48e
 ---
 
 # Assessment questions and scoring
@@ -41,9 +41,37 @@ writing, presenting, building your own thing, purpose) plus two person-only ones
 and `pat` (patience for a longer path). A career carries the same keys as demand levels,
 and fit is the similarity between the two. The legend is at the top of the script block.
 
-Interests and personality feed dimensions too, with modest weights, around
-`index.html:1268`. RIASEC letters are averaged per letter (`mean(ri[k])`), so the six
-letters do not need equal item counts.
+Interests, personality and the values ranking feed dimensions too, with modest weights,
+through the `FEED_RI`, `FEED_B5` and `FEED_VAL` tables (`index.html:1235`). RIASEC letters are
+averaged per letter (`mean(ri[k])`), so the six letters do not need equal item counts.
+
+### Trait trust: how much of a trait was actually answered
+
+Each dimension also carries a **trust** value, `P.trust[k]`: the share of that trait's own
+evidence weight that arrived. `compute()` totals the weight of every skipped item that could
+have fed the trait (`itemPotential`, `index.html:1270`) alongside the weight it really got,
+and trust is `got / (got + missing)`. The reading is then pulled toward `.5` in proportion,
+`scoreCareer` scales the trait's weight in the work-style penalty by it, and below `TRAIT_MIN`
+the trait raises no "Watch out for" line, states no reason and subtracts nothing.
+
+> ⚠️ **A trait with few sources swings to an extreme on one answer.** `tr` is fed by exactly
+> three things — the travel slider (weight 3), the `sj8` scenario (weight 1) and the values
+> ranking (0.7). Before trust existed, skipping the slider let one scenario answer set travel
+> to `0.000` or `1.000` and fire "Lots of travel, more than you want" about a trait nobody was
+> asked. Count a trait's sources before trusting a reading: `w` has two, `th` three, against
+> eighteen for `cu`.
+
+> ⚠️ **Trust is the share of a trait's evidence, not of the questionnaire.** A two-sided
+> question counts once in the denominator, whichever side is picked, because a side that
+> awards nothing for a trait is still an answer about that trait, not a gap. An earlier
+> attempt totalled both sides instead, which made a fully answered `c` score only 0.64 trust
+> and quietly shrank traits nobody had skipped. Answer everything and every trait must read
+> exactly 1.00 — that is the invariant to check after touching this.
+
+> ⚠️ The feed weights live in `FEED_RI` / `FEED_B5` / `FEED_VAL` so that the evidence a trait
+> *could* have had and the evidence it *got* are read from one place. Adding a feed as a bare
+> `add(...)` call instead means the trait collects weight that the denominator never hears
+> about, and its trust silently exceeds what it earned.
 
 > ⚠️ A dimension is only as strong as the number of questions feeding it. Removing the
 > last `th` source from a question (as happened when `th` was dropped from `AB` `ab1`)
@@ -132,10 +160,16 @@ worker and its AI-exposure rating into one 0-1 value, and `scoreCareer` moves th
 up to ±8 points, scaled by `s_secure`. Careers missing a term are scored on the terms they
 have, so a career with no research still gets an outlook from growth and openings.
 
-`trustOf()` (`index.html:1222`) scales a generated career's work-style trait by how well
+`trustOf()` scales a generated career's work-style trait by how well
 that trait agrees with the 46 hand-tuned careers. The correlations come from the build, as
 the `CAREERS_BLS_AGREEMENT` footer of `careers-bls.js`; anything under r=0.3 is scaled
 down in proportion. How they are computed is in [[careers-data-build]].
+
+> ⚠️ **Two different trusts multiply, and they answer different questions.** `trustOf(car,k)`
+> asks how far *this career's* reading of a trait can be believed; `P.trust[k]` asks how much
+> *this person* told us about it. `scoreCareer` multiplies both into the trait's weight
+> (`index.html:1393`). Do not collapse them: a hand-tuned career always has `trustOf` 1 and can
+> still be scored on a trait the person skipped.
 
 > ⚠️ `h` (long hours) agrees with the hand-tuned careers at r≈0.01 — it is noise, not
 > signal, even though it comes straight from O*NET's "Duration of Typical Work Week". It
@@ -143,9 +177,55 @@ down in proportion. How they are computed is in [[careers-data-build]].
 > hours are common" flag on its own. Do not "fix" a career's hours by editing the trait;
 > check the agreement figure first.
 
+## Subject picks
+
+`subjFit` (`index.html:1426`) is two halves: how many of your picks the career covers at all
+(a subject counts as covered once the career is `.6` or more about it), and how strongly it
+matches your single best-matching pick. The result is then pulled toward `SUBJ_NONE` — the
+value a career with no subject tags gets — in proportion to `SUBJ_SHARP / picks`, so up to
+three picks the score is taken at face value and past that it flattens.
+
+It is the heaviest single term in the blend at `.38`, ahead of interests at `.33`.
+
+> ⚠️ **The "best single match" half is not diluted by breadth, and that is what the shrink is
+> for.** Picking six subjects does not make any one of them count less, so a career that is
+> wholly about one of your picks outscores a career that is partly about the pick matching your
+> actual field. Measured: for a tech help-desk person picking tech, sports, law, money, hosp and
+> safety, Detectives and Criminal Investigators (law 1.0, safety .91) scored subjFit `.60` and
+> ranked #5, while Implementation Consultant (tech .6) scored `.34`. Do not raise the `.4 * best`
+> weight without checking what it does to someone who picks widely.
+
+> ⚠️ The shrink converges on `SUBJ_NONE`, not on `.5`, on purpose: a wide set of picks should
+> move every career toward "the subjects told us nothing", which is exactly where an untagged
+> career already sits. Keep the two constants equal, or a career with no tags starts beating
+> one that matched a pick.
+
+> ⚠️ This deliberately leaves people who pick one to three subjects untouched — the Animal
+> lover, Chef, Career changer and Graphic artist personas were identical to the digit before
+> and after. It also never looks at the person's field, so a career changer still sees every
+> field; the correction is about how much evidence a wide set of picks carries, not about
+> keeping anyone in their lane.
+
+## Resume match
+
+`skillFit` (`index.html:1410`) is the share of a career's `sk` weight that the person's skills
+cover, reaching 100% at `SK_COVER` of it rather than all of it. Skills in `SK_GENERIC` —
+customer service, leadership, training, documentation — count `.4` against `1` for skills
+specific to the work.
+
+> ⚠️ It used to divide by `min(3, car.sk.length)`, so **any three hits scored 100%** and a
+> career was "a resume match" on customer service, leadership and training alone — which
+> nearly every résumé has. Three generic hits on Implementation Consultant now read 63%, and
+> two job-specific ones still clear 100%. If you change `SK_COVER`, check both of those: the
+> point is that specific skills outrank a larger pile of generic ones.
+
+> ⚠️ `P.skills.size >= 3` gates the whole score, so a career whose only non-generic skills
+> number fewer than three can still return `null` rather than a low number. That is the
+> pre-existing "no resume score rather than 0/0" rule and is not the coverage maths.
+
 ## Values
 
-The ranking feeds dimensions at `index.html:1279`, by rank position.
+The ranking feeds dimensions through `FEED_VAL` (`index.html:1237`), by rank position.
 
 > ⚠️ Adding an entry to `VALUES` does nothing until it also gets a line there. The
 > question will show it, the summary will list it, and it will change no score.

@@ -17,7 +17,8 @@ def serve(root):
 
 
 # enjoy/ability: 1-5 per RIASEC letter. b5: 1-5 per trait (agree with positively keyed items).
-# sl: slider values. tf/ab: answers. sj/pa: option index. sub: subject picks.
+# sl: slider values; a slider left out of `sl` is left unanswered, the way a real person skips one.
+# tf/ab: answers. sj/pa: option index. sub: subject picks.
 # expect: any of these words has to show up in the TOP 3, not just the top 10 — a list of near-misses isn't useful to a real person.
 # stage: career stage (default "early"); "changer" means the years so far are in another field.
 P = [
@@ -90,6 +91,10 @@ P = [
       b5=dict(E=3,A=4,C=4,N=3,O=4), sl=dict(s_travel=5,s_coding=25,s_comm=0,s_hours=42,s_onsite=35,s_people=55,s_school=3,s_minpay=50,s_target=95),
       tf=dict(tf2="t",tf15="t",tf5="f"), ab_=dict(ab2="a"), sub=["tech","money"],
       expect=["analyst","account","administrat","manager","specialist","technician","coordinator","operations"], no_flag="Long hours are common"),
+ dict(name="Early-career IT help desk", field="tech", edu="1", years="2", enjoy=dict(R=3,I=4,A=2,S=4,E=3,C=4), ab=dict(R=3,I=4,A=2,S=4,E=3,C=4),
+      b5=dict(E=3,A=4,C=4,N=4,O=3), sl=dict(s_coding=35,s_comm=0,s_hours=42,s_onsite=60,s_people=70,s_school=2,s_minpay=50,s_target=95),
+      tf=dict(tf2="t",tf15="t",tf17="f"), ab_=dict(ab2="a"), sub=["tech","sports","law","money","hosp","safety"],
+      expect=["business systems analyst","implementation consultant"]),
  dict(name="Undecided new grad (all middle)", field="general", edu="2", years="0.5", enjoy=dict(R=3,I=3,A=3,S=3,E=3,C=3), ab=dict(R=3,I=3,A=3,S=3,E=3,C=3),
       b5=dict(E=3,A=3,C=3,N=3,O=3), sl={}, tf={}, ab_={}, sub=[], expect=[]),
 ]
