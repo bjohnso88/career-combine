@@ -1247,6 +1247,12 @@ const EDU_NEED=["no degree","a certificate or license","a bachelor's degree","a 
 const STAGES={student:"Student / about to graduate",early:"Early career (0–3 yrs)",established:"Established (3–10 yrs)",seasoned:"Seasoned (10+ yrs)",changer:"Changing careers / returning"};
 const YEARS={"0.5":"Under 1 year","2":"1–3 years","5":"3–7 years","10":"7–15 years","18":"15+ years"};
 
+/* Where a career tied to no subject at all sits: just under neutral, so it can't beat a career
+   that does match a pick. Also what a very wide set of picks converges on. */
+const SUBJ_NONE=.42;
+/* Up to this many picks the subject score is taken at face value; past it, it is pulled toward
+   SUBJ_NONE in proportion, because picking half the list is weaker evidence than picking one. */
+const SUBJ_SHARP=3;
 /* Skills nearly every job asks for. They still count on a resume, but matching three of them is
    not the same evidence as matching three skills specific to the work, so they are worth less. */
 const SK_GENERIC=new Set(["customer","leadership","training","documentation"]);
@@ -1423,10 +1429,18 @@ function scoreCareer(car,P){
     // Coverage is what makes a career about everything you picked (a vet tech, for animals and
     // health care) beat one about only one of them (a dental hygienist).
     for(const k of P.subs){const v=s[k]||0;cov+=Math.min(1,v/.6);if(v>best){best=v;subjTop=k}}
-    subjFit=.6*cov/P.subs.length+.4*best}
+    // Picking everything says less than picking one thing, so past SUBJ_SHARP picks the whole
+    // subject score is pulled toward the same neutral an untagged career gets. Without this the
+    // "best single match" half is undiluted by breadth, and one lopsided hit on a subject far
+    // from the person's field outscores their actual field: six picks put a detective above a
+    // business systems analyst for someone working an IT help desk.
+    const n=P.subs.length;
+    subjFit=SUBJ_NONE+(.6*cov/n+.4*best-SUBJ_NONE)*Math.min(1,SUBJ_SHARP/n)}
   // Careers tied to no particular subject (sales, project management, admin) can't match a pick,
   // but shouldn't beat one that does either, so they sit just under neutral rather than at it.
-  else if(P.subs&&P.subs.length)subjFit=.42;
+  // It is the same value the shrink above converges on, so a wide set of picks moves every
+  // career toward "subjects told us nothing" rather than toward an arbitrary midpoint.
+  else if(P.subs&&P.subs.length)subjFit=SUBJ_NONE;
   const comp=[[interest,.33],[ability,.12],[skillFit,.1],[subjFit,.38],[dimSim,.55*Math.min(1,P.nDims/8)],[payFit,.1+.25*U.pay]].filter(([v,w])=>v!=null&&w>0);
   const cw=comp.reduce((a,[,w])=>a+w,0);
   let total=cw?comp.reduce((a,[v,w])=>a+v*w,0)/cw:.5;

@@ -242,4 +242,8 @@ Three of four scoring/layout defects fixed on `claude/quirky-pascal-av9qmk` (PR 
   the digit (it answers everything, so trust is 1 everywhere — that was the intended result).
 
 Pages updated: [[assessment-questions]], [[calibration-checks]], [[results-and-research]].
-Still open: subject picks lifting far-field careers; variants simulated, awaiting a decision.
+Then the fourth: subject picks lifting far-field careers. Of four simulated variants, the one
+chosen pulls the whole subject score toward `SUBJ_NONE` past `SUBJ_SHARP` picks. Detectives and
+Criminal Investigators leaves the IT help-desk persona's top ten, Business Systems Analyst rises
+#9 to #5, and the one-to-three-pick personas are unchanged to the digit. Calibration is again
+identical, because it never picks more than three subjects.

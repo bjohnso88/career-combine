@@ -177,6 +177,35 @@ down in proportion. How they are computed is in [[careers-data-build]].
 > hours are common" flag on its own. Do not "fix" a career's hours by editing the trait;
 > check the agreement figure first.
 
+## Subject picks
+
+`subjFit` (`index.html:1426`) is two halves: how many of your picks the career covers at all
+(a subject counts as covered once the career is `.6` or more about it), and how strongly it
+matches your single best-matching pick. The result is then pulled toward `SUBJ_NONE` — the
+value a career with no subject tags gets — in proportion to `SUBJ_SHARP / picks`, so up to
+three picks the score is taken at face value and past that it flattens.
+
+It is the heaviest single term in the blend at `.38`, ahead of interests at `.33`.
+
+> ⚠️ **The "best single match" half is not diluted by breadth, and that is what the shrink is
+> for.** Picking six subjects does not make any one of them count less, so a career that is
+> wholly about one of your picks outscores a career that is partly about the pick matching your
+> actual field. Measured: for a tech help-desk person picking tech, sports, law, money, hosp and
+> safety, Detectives and Criminal Investigators (law 1.0, safety .91) scored subjFit `.60` and
+> ranked #5, while Implementation Consultant (tech .6) scored `.34`. Do not raise the `.4 * best`
+> weight without checking what it does to someone who picks widely.
+
+> ⚠️ The shrink converges on `SUBJ_NONE`, not on `.5`, on purpose: a wide set of picks should
+> move every career toward "the subjects told us nothing", which is exactly where an untagged
+> career already sits. Keep the two constants equal, or a career with no tags starts beating
+> one that matched a pick.
+
+> ⚠️ This deliberately leaves people who pick one to three subjects untouched — the Animal
+> lover, Chef, Career changer and Graphic artist personas were identical to the digit before
+> and after. It also never looks at the person's field, so a career changer still sees every
+> field; the correction is about how much evidence a wide set of picks carries, not about
+> keeping anyone in their lane.
+
 ## Resume match
 
 `skillFit` (`index.html:1410`) is the share of a career's `sk` weight that the person's skills

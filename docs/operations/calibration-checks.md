@@ -104,6 +104,11 @@ Band and gap are stable under ties. Rank is still printed so older runs compare.
 > A script that diffs two runs by reading the value as a number silently compares
 > objects and reports everything as changed.
 
+> ⚠️ **Calibration never picks more than three subjects** (`tools/calibrate.py:53` takes the
+> career's top three tags at `.6` or above), so the subject-breadth shrink in
+> [[assessment-questions]] never engages in a calibration run and cannot be measured by one.
+> The personas are again the only tool that sees it.
+
 > ⚠️ **Calibration is blind to trait trust, by construction.** It answers every question, so
 > every trait scores trust 1.00 and the damping in [[assessment-questions]] changes nothing it
 > measures. A change to how thinly answered traits are treated that reports "0 careers changed"
