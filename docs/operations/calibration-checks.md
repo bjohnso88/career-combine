@@ -9,7 +9,7 @@ sources:
   - code: tools/check-directions.mjs
   - code: index.html
   - code: .github/workflows/check-scoring.yml
-verified_at: f82542a
+verified_at: 07ea48e
 ---
 
 # Checking a question or scoring change
