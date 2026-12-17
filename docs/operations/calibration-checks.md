@@ -9,7 +9,7 @@ sources:
   - code: tools/check-directions.mjs
   - code: index.html
   - code: .github/workflows/check-scoring.yml
-verified_at: 07ea48e
+verified_at: b10d244
 ---
 
 # Checking a question or scoring change
@@ -71,7 +71,7 @@ server on a random port and load the page from it.
 - `python3 tools/calibrate.py index.html 5 --verbose` — answers every question as an
   ideal fit for each career, then reports where that career ranks. `--verbose` also
   writes `tools/.calibrate-ranks.json` so two runs can be diffed.
-- `python3 tools/personas.py` — 19 realistic people, checks that a sensible career lands
+- `python3 tools/personas.py` — 21 realistic people, checks that a sensible career lands
   in each one's **top 3**, counting a career folded into a family card as the card it is
   folded into. A persona may also assert `no_flag`, a "Watch out for" line that must not
   appear. Each line prints the top-10 fit spread.
@@ -80,6 +80,21 @@ server on a random port and load the page from it.
 > not defaulted. That is how a persona exercises a skipped question — `Early-career IT help
 > desk` omits `s_travel` on purpose — so adding a slider to `sl` to "complete" a persona
 > silently removes the case it was written for.
+> ⚠️ **Career ratings are checked by two personas and nothing else.** Calibration never rates
+> and `check-directions.mjs` never reaches the rate page. `IT help desk, rates in-field` and
+> `Nurse type, rates against field` carry a `rate` dict (career *name* → `y`/`m`/`n`, resolved
+> to ids in the page so a renamed career fails loudly). A rated persona is also scored with its
+> ratings removed, and fails if any career moves more than `RATE_MAX_MOVE` (15), if a Like moves
+> its own career less than `RATE_MIN_LIKE` or a Not-for-me less than `RATE_MIN_NO` (both
+> allowing for a career pinned at 100 or 0), or if a Like moves no career besides the rated ones.
+> The last one matters: `expect_why: "Because you liked"` alone passed with spill switched off,
+> because the line was still written for careers whose score never moved. Each rated persona
+> prints its moves and, with `--verbose`, the shortlist it would have been shown.
+
+> ⚠️ The against-field persona is the cap test: its ratings like two office careers and turn
+> down nursing, and its `expect` is still the care careers. If raising a rating weight passes the
+> in-field persona but makes this one miss, the rating is burying the work-style match.
+
 - `NODE_PATH=/opt/node-tools/node_modules node tools/check-directions.mjs` — walks every
   field's `FIELDQ` section, checks that each direction can be made to win and that every
   `{token}` resolves in every field, and exits non-zero if not. Covers what calibration
