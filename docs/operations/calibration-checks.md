@@ -7,18 +7,19 @@ sources:
   - code: tools/calibrate.py
   - code: tools/personas.py
   - code: tools/check-directions.mjs
+  - code: tools/check-skills.mjs
   - code: index.html
   - code: .github/workflows/check-scoring.yml
-verified_at: b10d244
+verified_at: b7f0766
 ---
 
 # Checking a question or scoring change
 
-Run all three after any change to the question arrays or the scoring in
-[[assessment-questions]] — the first two before and after, and compare.
+Run all four after any change to the question arrays, the scoring or the resume skill
+patterns in [[assessment-questions]] — the first two before and after, and compare.
 
-`.github/workflows/check-scoring.yml` also runs all three on a pull request that touches
-`index.html`, the career data, `research/` or the tools themselves. Two of them gate the
+`.github/workflows/check-scoring.yml` also runs all four on a pull request that touches
+`index.html`, the career data, `research/` or the tools themselves. Three of them gate the
 pull request; `tools/calibrate.py` cannot, because it has no pass mark (see
 [Reading a calibration run](#reading-a-calibration-run)), so it runs for the record and
 its output goes to the job summary — compare it against the same step on an earlier run.
@@ -99,6 +100,20 @@ server on a random port and load the page from it.
   field's `FIELDQ` section, checks that each direction can be made to win and that every
   `{token}` resolves in every field, and exits non-zero if not. Covers what calibration
   structurally cannot; see [[assessment-questions]].
+- `NODE_PATH=/opt/node-tools/node_modules node tools/check-skills.mjs` — runs the page's own
+  `detectSkills` on invented resume lines and exits non-zero if a known false match comes back
+  (Teaching from "staff and students", Events from "ticketing system", Lab work from "computer
+  lab", Events from "security events", Device admin from "cleaned windows") or a real one stops
+  matching. On `main` before `e56b1ad` it failed 5 of its first 11 lines.
+
+> ⚠️ Every "must not match" line in `check-skills.mjs` has a "must match" twin. Without it the
+> cheapest fix for a false match is deleting the pattern, and the check would pass on a
+> detector that finds nothing. Add new cases in pairs, and only invented text: the repository
+> is public.
+
+> ⚠️ Neither calibration nor the personas give a resume, so **neither can see a skill-pattern
+> change**: both were identical to the digit before and after `e56b1ad`. `check-skills.mjs` is
+> the only tool that covers `SK`.
 
 ## Reading a calibration run
 

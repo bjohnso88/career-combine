@@ -3,11 +3,14 @@
 # remembered to type them, and nothing stopped a scoring change that pushes sensible careers
 # out of a persona's top 3.
 #
-# Two of the three are gates; the third is a report:
+# Three of the four are gates; the fourth is a report:
 #   personas.py          18 realistic people, each with careers that must appear in its top 3.
 #                        Exits non-zero on a miss, so it fails the pull request.
 #   check-directions.mjs every field direction reachable, every {token} resolved, no page
 #                        errors. Exits non-zero on a problem.
+#   check-skills.mjs     runs the page's own detectSkills() on invented resume lines: known false
+#                        skill matches must stay gone and their real twins must still match.
+#                        Exits non-zero on a problem.
 #   calibrate.py         prints band/gap statistics. There is no pass mark: the tool is read by
 #                        comparing two runs, and docs/operations/calibration-checks.md is
 #                        explicit that an absolute threshold on rank would be misleading. So it
@@ -26,6 +29,7 @@ on:
       - "tools/personas.py"
       - "tools/calibrate.py"
       - "tools/check-directions.mjs"
+      - "tools/check-skills.mjs"
       - ".github/workflows/check-scoring.yml"
 
 permissions:
@@ -36,7 +40,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # All three tools drive a headless Chromium. The two Python ones do
+  # All four tools drive a headless Chromium. The two Python ones do
   # os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/opt/pw-browsers"), which is the dev
   # container's path and does not exist here, so this has to be set or they look in the wrong
   # place. Setting it once means the installs below and the tools agree.
@@ -76,6 +80,9 @@ jobs:
 
       - name: Field directions and {tokens}
         run: node tools/check-directions.mjs
+
+      - name: Resume skill detection
+        run: node tools/check-skills.mjs
 
       - name: Personas
         run: python3 tools/personas.py

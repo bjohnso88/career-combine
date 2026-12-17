@@ -6,7 +6,8 @@ updated: 2026-12-17
 sources:
   - code: index.html
   - code: README.md
-verified_at: b10d244
+  - code: tools/check-skills.mjs
+verified_at: b7f0766
 ---
 
 # Assessment questions and scoring
@@ -213,7 +214,7 @@ It is the heaviest single term in the blend at `.38`, ahead of interests at `.33
 
 ## Resume match
 
-`skillFit` (`index.html:1410`) is the share of a career's `sk` weight that the person's skills
+`skillFit` (`index.html:1507`) is the share of a career's `sk` weight that the person's skills
 cover, reaching 100% at `SK_COVER` of it rather than all of it. Skills in `SK_GENERIC` —
 customer service, leadership, training, documentation — count `.4` against `1` for skills
 specific to the work.
@@ -227,6 +228,41 @@ specific to the work.
 > ⚠️ `P.skills.size >= 3` gates the whole score, so a career whose only non-generic skills
 > number fewer than three can still return `null` rather than a low number. That is the
 > pre-existing "no resume score rather than 0/0" rule and is not the coverage maths.
+
+Its weight is `.1` in the blend at `index.html:1534`, about 6% of the score when everything is
+answered. What the resume mainly decides is the stepping-stone jobs, which is why the Check-in
+heading says it "unlocks your stepping-stone jobs" and the line under it says it "only nudges the
+career ranking". Do not let that copy drift back to claiming it sharpens the results.
+
+### Which skills a resume shows
+
+`detectSkills` (`index.html:1167`) lower-cases the text and tests each `SK` id's patterns
+(`index.html:1099`): `|`-separated, `*` meaning any word ending, matched on word boundaries.
+One matching pattern is enough to award the skill, and the person sees it as a chip.
+
+> ⚠️ **A single common word is a false match waiting to happen.** "students" and "classroom"
+> gave an IT help-desk resume Teaching, "ticketing" gave it Events, "computer lab" gave Lab
+> work, "at-risk students" gave Risk management, and "ticket sales" gave Troubleshooting. Each
+> now needs a specific phrase ("taught", "classroom management", "event ticketing", "box
+> office", "lab technician", "risk assessment", "support ticket"). Before adding a bare word,
+> write a resume line from an unrelated job that contains it. `tools/check-skills.mjs` runs the
+> real `detectSkills` on such lines; see [[calibration-checks]].
+
+> ⚠️ Change the patterns, never the ids. `CAREERS_HAND`, the generated careers, `STEPS` and
+> `SK_GENERIC` all refer to `SK` ids, and a renamed one silently stops matching.
+
+> ⚠️ `event*` and `windows` were tightened too, and are the two where recall is most at risk:
+> bare `event*` matched "security events" and "security information and event management", and
+> bare `windows` matched "cleaned windows". Both are now lists of phrases ("event coordinator",
+> "coordinated events", "events a year", "Windows 11", "Windows support", "Windows and Mac…").
+> A phrasing not on the list no longer matches: "Ran 12 events" gets no Events chip, "Windows
+> help for teachers" no Device chip. When a real resume misses, add the phrase and a
+> `check-skills.mjs` line for it. Do not add `event manag*`: it matches the SIEM expansion.
+
+> ⚠️ Known single words left alone because tightening them costs real matches: `manager` ("Configuration Manager"),
+> `imaging` (medical imaging), `court` ("basketball court"), `hr` ("24 hr"), `records`
+> ("school records"), `diagnos*` (clinical), `writ*`, `client*`, `security`, `substitute`.
+> Each is listed on bjohnso88/career-combine#89, which fixed the others.
 
 ## Values
 
@@ -323,6 +359,9 @@ first in "Why it fits", and a Not-for-me heads "Watch out for".
 Check-in collects the profile, not scored answers: name, career stage, years, education,
 job title, field, dream industry and a job they are curious about. Only `stage`, `years`,
 `edu` and `field` reach the scoring; the rest are for the AI summary and the résumé match.
+
+A resume read in Check-in also fills `years` (`estimateYears`) and `edu` (`estimateEdu`) when
+they are still blank (`ingest`, `index.html:1899`); it never overwrites an answer.
 
 > ⚠️ Check-in used to carry a **state select** that swapped in that state's BLS wages. It
 > was removed (`48e703e`): the data was never added, so the fetch 404'd and the field sat
