@@ -6,7 +6,7 @@ updated: 2026-12-17
 sources:
   - code: index.html
   - code: README.md
-verified_at: 07ea48e
+verified_at: b10d244
 ---
 
 # Assessment questions and scoring
@@ -30,8 +30,13 @@ build step: editing the array edits the app.
 | `PATHQ` | career-path questions | `index.html:1043` |
 | `FIELDQ` | per-field questions and their directions | `index.html:480` |
 
-`PAGES` (`index.html:1066`) assembles them into the pages the person walks through.
+`PAGES` (`index.html:1076`) assembles them into the pages the person walks through.
 Question counts quoted in `README.md` are hand-written and do not update themselves.
+
+Two pages hold no array: Check-in (`custom:"checkin"`) collects the profile, and **Rate jobs**
+(`custom:"rate"`, just before "In your own words") collects career ratings — see
+[Career ratings](#career-ratings). Both have `items: []`, so neither changes the question count,
+`answered`, confidence or `firstUnansweredPage`.
 
 ## Dimensions
 
@@ -238,12 +243,80 @@ The ranking feeds dimensions through `FEED_VAL` (`index.html:1237`), by rank pos
 > builds. Three places turn a key back into a label with `VALUES.find(...)[1]`, which
 > throws on a key this build does not have — inside `render()`, so the page stops
 > updating and looks frozen, and the answers are already in storage, so a reload throws
-> again at startup with "Start over" out of reach. `cleanAnswers` (`index.html:1463`) is
+> again at startup with "Start over" out of reach. `cleanAnswers` (`index.html:1626`) is
 > what stops this, by dropping unknown keys where saved answers enter the app. Keep the
 > three lookups behind it rather than guarding each one, and route any new place that
 > replaces `state.answers` through it. Removing a *section* does the same thing by
 > another route: a saved `state.page` past the end of `PAGES` throws before anything is
-> drawn, which is why the startup read clamps it (`index.html:1471`).
+> drawn, which is why the startup read clamps it (`index.html:1642`).
+
+## Career ratings
+
+Near the end of the flow the person is shown a shortlist and asked, per career, **Like / Maybe /
+Not for me**, all optional. It exists because everything else infers fit from traits, topics and
+the résumé; "I'd actually consider this job" is direct evidence, and the inferred kind is what
+let a detective outrank a business systems analyst for an IT help-desk worker.
+
+**The shortlist** (`rateShortlist`, `index.html:1278`) scores every career with
+`compute(true)` — ratings left out, so the list holds still while it is being rated — and takes
+the top `RATE_TOP` (12) cards after family folding, plus `RATE_OUT` (6) careers from outside the
+person's lane, one per subject, interleaved every third card. "The lane" is the field's subjects
+(`FIELD_SUBJ`) plus the main subject of each top card; a career is outside it when none of its
+subjects at `.5` or more is in the lane and no `FIELDQ` option nudges it. Scanning from the top of
+the ranking down means the outside picks are the best-fitting careers that are genuinely
+different, not random ones. Careers rated earlier that have since dropped off are listed after,
+under "Also rated". Each card gives a line on the work (`desc`, or `start`/`end` for hand-tuned
+careers, which have no description), a way in (the `STEPS` entry whose `to` lists the career,
+otherwise the career's own `step`), pay and the usual education. Until `readiness()` passes there
+is no ranking, so the page says so and offers nothing to rate.
+
+**Storage.** `state.answers.rate = {careerId: "y" | "m" | "n"}`, or `null` once cleared. No item
+reads it, so `compute()`'s answered count and confidence are untouched by rating.
+
+**Scoring.** `rateBoost` (`index.html:1259`) turns ratings into boost units that `compute()` adds
+to `P.boost`, the per-career nudge field answers already use. `scoreCareer` multiplies the sum by
+1.6 and clamps it to −.20/+.15 (`index.html:1582`), so one cap bounds everything a person tells us
+directly about a career. At full confidence a Like (`.085`) is about +14 points, a Maybe about
++5, a Not-for-me (`-.05`) about −8. A Like also spills onto unrated careers by `rateSim`
+(`index.html:1249`): the share of the liked career's subject weight the other shares, times how
+alike their interest codes are (centred cosine), counted from `.4`; all spill together is capped
+at `RATE_SPILL` (`.05`, about +8 points). Each career's rating total is then held inside
+`RATE_CAP`. Measured on the rated personas: 36–48 careers move, the largest move is 13 points.
+The card says "You said you'd consider it." / "You said maybe to it." / "Because you liked X."
+first in "Why it fits", and a Not-for-me heads "Watch out for".
+
+> ⚠️ **Ratings and field answers share one clamp, on purpose.** A career a field answer already
+> pushed to +.15 gains nothing from a Like. That is the point of routing ratings through
+> `P.boost`: the total of what someone said directly about one career is capped once, not once
+> per mechanism. Do not give ratings their own term in the blend to "make them count"; that is
+> how a rating buries a strong work-style match.
+
+> ⚠️ **The field wording reads `P.fboost`, not `P.boost`.** "Lines up with what you said about
+> <field>" and "Clashes with what you said about <field>" are triggered by the field share alone.
+> Reading the combined boost made a Like on any career claim it matched the person's field
+> answers.
+
+> ⚠️ **Ratings are keyed by career id, and ids are not stable.** Generated ids come from SOC codes
+> and change when `careers-bls.js` is rebuilt, and a saved rating outlives the build it was made
+> in, in storage and in backups — the same trap as the `VALUES` keys above. Three places turn a
+> rated id back into a name (`ratedPanel`, the AI summary, the "Because you liked" line), and
+> `CAREER_BY_ID[id].n` on an unknown id throws inside `render()`. `cleanAnswers` drops unknown ids
+> and values where saved answers enter, and `ratingsOf` filters again for every reader. Read
+> ratings through `ratingsOf`, never `state.answers.rate` directly.
+
+> ⚠️ **The shortlist must be built without ratings.** `rateShortlist` takes `compute(true)`. Built
+> from the rated score, every Like reshuffles the list under the person's cursor and a
+> Not-for-me makes the card vanish mid-page.
+
+> ⚠️ **The rate page was inserted before "In your own words", not appended**, so `PAGES.length-1`
+> still means the open questions, which the results page links to as "open-ended questions". It
+> moved that page from index 14 to 15; a visitor saved on 14 now lands on Rate jobs, which is
+> harmless. A section added after it shifts the same way — see the `PAGES` trap under Values.
+
+> ⚠️ Skipping the page must leave every score exactly as it was. That is checked: calibration
+> never rates and was byte-identical before and after this feature, and the unrated personas
+> were unchanged to the digit. If a future change moves either without ratings, ratings are
+> leaking into unrated profiles.
 
 ## Check-in
 

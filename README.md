@@ -26,6 +26,7 @@ drills and the results come from your answers.
 | Scenarios | 11 | What you'd actually do in real work situations, worded for your field |
 | Your path | 7 | Where you are now, why you're looking, what's in the way, and how long you could take a pay cut |
 | Your field | 4–6 | Questions only for your field, like law school and practice areas for legal, or shifts and patient care for healthcare. 19 fields have their own section; "Something else" lets people type their field and uses the general questions |
+| Rate jobs | A shortlist of about 18 | Like / Maybe / Not for me on your current top matches plus a few from outside your field. A Like lifts that career and similar ones; capped so it can't outweigh your work-style fit. Optional |
 | Your words | 8 open-ended | Not scored. These go into the AI summary |
 
 Interests stay broad on purpose and cover every kind of work, not just your

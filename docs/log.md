@@ -247,3 +247,22 @@ chosen pulls the whole subject score toward `SUBJ_NONE` past `SUBJ_SHARP` picks.
 Criminal Investigators leaves the IT help-desk persona's top ten, Business Systems Analyst rises
 #9 to #5, and the one-to-three-pick personas are unchanged to the digit. Calibration is again
 identical, because it never picks more than three subjects.
+
+## 2026-12-17 — Career ratings
+
+New "Rate jobs" section on `claude/sweet-ritchie-bgatel`, before "In your own words": a
+shortlist of the top 12 careers plus 6 from outside the person's lane, each rated Like / Maybe /
+Not for me. Ratings go through `P.boost` and its existing clamp; a Like spills onto careers with
+the same subjects and a similar interest code with a "Because you liked X" line.
+
+- Checks: personas 19/19 → 21/21 (two new rated personas; the 19 unrated ones identical to the
+  digit), calibrate.py byte-identical including `.calibrate-ranks.json`, check-directions ok both
+  times. Rated personas: Business Systems Analyst 75→87 and Implementation Consultant 79→91 on a
+  Like, Detectives 75→67 on Not for me and out of the top ten; for the nurse, Registered Nurse
+  89→82 and two liked office careers +13 each while care careers keep the top 3. Largest single
+  move 13 points.
+- Mutation-tested the persona checks: zeroing the rating weights and switching off spill both
+  fail; the spill case only after adding the "a Like moved no other career" check.
+
+Pages updated: [[assessment-questions]], [[calibration-checks]]; [[results-and-research]]
+re-read, `verified_at` moved.
