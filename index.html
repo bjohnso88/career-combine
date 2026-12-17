@@ -102,6 +102,7 @@ details.note summary::-webkit-details-marker{display:none}
 details.note summary:hover,details.note[open] summary{border-style:solid}
 details.note textarea{min-height:64px;margin-top:6px;font-size:.92rem}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch}
 .vs .or{align-self:center;font-family:var(--f-display);font-weight:700;color:var(--muted)}
 .vs .opt{padding:14px 10px}
@@ -1087,6 +1088,7 @@ const PAGES=[
  {id:"sj2",title:"Scenarios, part 2",short:"Scenarios 2",lede:"Five more.",items:SJT.slice(6)},
  {id:"path",title:"Your career path",short:"Your path",lede:"Where you are now and what's in the way. These shape how hard your results push toward quick wins versus longer paths.",items:PATHQ},
  {id:"fieldq",custom:"field",get title(){const F=FIELDQ[curField()];return F?"Your take on "+F.name:"Questions for your field"},short:"Your field",get lede(){return FIELDQ[curField()]?"These only show up for people in "+FIELDS[curField()].label.toLowerCase()+". They point you toward the right corner of your field, and nudge the main ranking.":""},get items(){return fieldItems()}},
+ {id:"rate",custom:"rate",title:"Would you actually do these?",short:"Rate jobs",lede:"Based on your answers so far, here's a shortlist: your current top matches, plus a few from outside your lane on purpose. Tell us which ones you'd really consider. It's all optional, and a career you skip isn't counted for or against.",items:[]},
  {id:"open",title:"In your own words",short:"Your words",lede:"These don't change your score here. They go into the summary you can paste into an AI assistant, so a few honest sentences go a long way. Skip any you want.",items:OPEN}
 ];
 function allItems(){return PAGES.flatMap(p=>p.items)}
@@ -1211,6 +1213,90 @@ const STEPS=[
 ];
 
 /* ============================================================
+   CAREER RATINGS — "I'd actually consider this job"
+   Stored as state.answers.rate = {careerId: "y" | "m" | "n"}. They reach the score only through
+   the per-career nudge (P.boost) that field answers already use, so the same −.20/+.15 clamp in
+   scoreCareer bounds everything a person tells us directly about a career. Values below are in
+   boost units, before scoreCareer's ×1.6: a Like is worth about 14 fit points, a Not-for-me about 8.
+   ============================================================ */
+const RATE_VAL={y:.085,m:.03,n:-.05};
+const RATE_LABEL={y:"Like",m:"Maybe",n:"Not for me"};
+/* A Like also lifts careers like it: same subjects and a similar interest code, both at once.
+   At most RATE_SPILL from all likes together, so a cluster of likes can't outdo a direct Like. */
+const RATE_SPILL=.05, RATE_SIM_MIN=.4;
+/* Nothing a person rates, directly or by spill, moves a career past these, before the shared clamp. */
+const RATE_CAP=[-.05,.085];
+/* The shortlist: this many top careers, plus this many plausible ones from outside the person's lane. */
+const RATE_TOP=12, RATE_OUT=6;
+const CAREER_BY_ID=Object.fromEntries(C.map(c=>[c.id,c]));
+/* The subjects a field's own work is about. "Outside the field" means a career whose main subject
+   is none of these and none of the top shortlist's either. general/other have none, so for them the
+   top of the shortlist alone defines the lane. */
+const FIELD_SUBJ={office:["money"],legal:["law"],healthcare:["health","mind"],education:["kids","teach"],tech:["tech"],
+ trades:["build","electric","machines"],finance:["money"],creative:["art","media","music"],service:["food","hosp"],
+ science:["science","nature"],consulting:["money"],gov:["law"],exec:["money"],nonprofit:["mind"],sales:["money"],
+ manufacturing:["factory","transport","machines"],publicsafety:["safety"],sports:["sports"],realestate:["build","money"]};
+/* The ratings as stored, keeping only ids and values this build knows. cleanAnswers already does
+   this where saved answers come in; this is the second guard, so no code that turns an id back into a
+   name (CAREER_BY_ID[id].n) can meet one it doesn't have. */
+function ratingsOf(A){const r=A&&A.rate, o={};
+  if(r&&typeof r==="object"&&!Array.isArray(r))for(const k in r)if(CAREER_BY_ID[k]&&RATE_VAL[r[k]]!=null)o[k]=r[k];
+  return o}
+/* How much liking `a` says about `b`: the share of a's subject weight that b shares, times how alike
+   their interest codes are. Both have to hold, so a Like on a detective lifts other investigators
+   about law and safety, not every law career and not every investigative one. A career with no
+   subject tags (sales, project management) only spills onto other untagged careers. */
+function rateSim(a,b){
+  const ri=Math.max(0,cosineCentered(careerRI(a),careerRI(b)));
+  const as=a.sub||{}, bs=b.sub||{}, ak=Object.keys(as);
+  if(!ak.length)return Object.keys(bs).length?0:ri*ri;
+  let tot=0,sh=0; for(const k of ak){tot+=as[k];sh+=Math.min(as[k],bs[k]||0)}
+  return tot?ri*sh/tot:0;
+}
+let rateMemo={key:null,val:null};
+/* {boost: id -> boost units, from: id -> the liked career that lifted it most}. Ratings for ids this
+   build doesn't have are skipped; cleanAnswers has already dropped them on the way in. */
+function rateBoost(rated){
+  const key=JSON.stringify(rated); if(rateMemo.key===key)return rateMemo.val;
+  const boost={}, from={}, likes=[];
+  for(const [id,v] of Object.entries(rated)){const c=CAREER_BY_ID[id]; if(!c||RATE_VAL[v]==null)continue;
+    boost[id]=RATE_VAL[v]; if(v==="y")likes.push(c)}
+  if(likes.length)for(const c of C){
+    if(rated[c.id])continue;            // a direct rating outranks anything inferred from another career
+    let spill=0,best=0;
+    for(const l of likes){const s=rateSim(l,c); if(s<RATE_SIM_MIN)continue; spill+=RATE_SPILL*s; if(s>best){best=s;from[c.id]=l.id}}
+    if(spill)boost[c.id]=Math.min(RATE_SPILL,spill);
+  }
+  for(const id in boost)boost[id]=clamp(boost[id],RATE_CAP[0],RATE_CAP[1]);
+  rateMemo={key,val:{boost,from}};
+  return rateMemo.val;
+}
+const topSubj=c=>{let b=null,bv=.5;for(const [k,v] of Object.entries(c.sub||{}))if(v>=bv){bv=v;b=k}return b};
+/* The careers to rate: the top of the ranking as it stands (ratings left out, so the list holds
+   still while someone rates it), with plausible careers from outside their lane mixed in, so there
+   is something real to turn down. Careers already rated but no longer on the list are added after. */
+function rateShortlist(P){
+  const scored=C.map(c=>scoreCareer(c,P)).sort((a,b)=>b.fit-a.fit);
+  const top=groupFamilies(scored,RATE_TOP).map(g=>g.s.car);
+  const taken=new Set(top.map(c=>c.id)), fam=new Set(top.map(familyKey).filter(Boolean));
+  const nudged=new Set(); for(const it of fieldItems())for(const o of it.opts)for(const [id,w] of Object.entries(o[3]||{}))if(w>0)nudged.add(id);
+  const lane=new Set([...(FIELD_SUBJ[curField()]||[]),...top.map(topSubj).filter(Boolean)]), letters=new Set(top.map(c=>c.r[0]));
+  const out=[], used=new Set();
+  for(const s of scored){ if(out.length>=RATE_OUT)break;
+    const c=s.car, k=familyKey(c), ts=topSubj(c), tag=ts||"_"+c.r[0];
+    if(taken.has(c.id)||nudged.has(c.id)||(k&&fam.has(k))||used.has(tag))continue;
+    // In the lane if any lane subject is a real part of the work, not only its main one: a
+    // pediatrician's top subject is kids, but it is still health care.
+    if(ts?Object.entries(c.sub).some(([k,v])=>v>=.5&&lane.has(k)):letters.has(c.r[0]))continue;
+    out.push(c); used.add(tag); if(k)fam.add(k);
+  }
+  const list=[]; top.forEach((c,i)=>{list.push(c); if(i%2===1&&out.length)list.push(out.shift())}); list.push(...out);
+  const shown=new Set(list.map(c=>c.id));
+  const extra=Object.keys(ratingsOf(state.answers)).filter(id=>CAREER_BY_ID[id]&&!shown.has(id)).map(id=>CAREER_BY_ID[id]);
+  return {list,extra};
+}
+
+/* ============================================================
    SCORING
    ============================================================ */
 // "Why it fits" wording per trait. Long hours, pressure, travel, and commission are things people tolerate more than want.
@@ -1281,7 +1367,7 @@ function itemPotential(it){
   else if(it.t==="sl"&&it.ev){it.ev(it.def!=null?it.def:it.min||0,(k,v,w=1)=>take(k,w))}
   ITEM_POT.set(it,m); return m;
 }
-function compute(){
+function compute(skipRate){
   const A=state.answers, ev={};
   const add=(k,v,w=1)=>{(ev[k]=ev[k]||[]).push([clamp(v),w])};
   // Weight each trait could have had from questions that were skipped.
@@ -1337,6 +1423,10 @@ function compute(){
   }
   const boost={};
   for(const it of fieldItems()){const v=A[it.id];if(v==null)continue;for(const [c,w] of Object.entries(it.opts[v][3]||{}))boost[c]=(boost[c]||0)+w}
+  // Career ratings ride the same channel. fboost keeps the field share alone, so "Lines up with what
+  // you said about <field>" isn't claimed for a career that only moved because it was rated.
+  const fboost=Object.assign({},boost), rate=skipRate?{boost:{},from:{}}:rateBoost(ratingsOf(A));
+  for(const [c,w] of Object.entries(rate.boost))boost[c]=(boost[c]||0)+w;
   // How much job security matters: the slider if it was moved, otherwise read off where "a good
   // boss and a stable company" landed in the values ranking. null means it wasn't answered at all,
   // and then outlook doesn't count toward any career.
@@ -1351,7 +1441,7 @@ function compute(){
   const nDims=Object.keys(DIMS).filter(k=>!skip.has(k)).length;
   // Confidence grows with answers: early scores stay close to the middle so a few answers can't look like a sure thing.
   const totalQ=allItems().filter(i=>i.t!=="open").length, conf=Math.min(1,.35+.65*answered/(totalQ*.75));
-  return {R,B,D,trust,skip,nDims,conf,riN,b5N,AB,abN,gaps,minPay,minSet,target,targetSet,secure,curEdu,allowEdu,boost,sch,subs:Array.isArray(A.subjects)?A.subjects.filter(k=>k in SUBJ_LABEL):[],skills:mySkills(),answered,total:allItems().filter(i=>i.t!=="open").length};
+  return {R,B,D,trust,skip,nDims,conf,riN,b5N,AB,abN,gaps,minPay,minSet,target,targetSet,secure,curEdu,allowEdu,boost,fboost,rated:skipRate?{}:ratingsOf(A),rateFrom:rate.from,sch,subs:Array.isArray(A.subjects)?A.subjects.filter(k=>k in SUBJ_LABEL):[],skills:mySkills(),answered,total:allItems().filter(i=>i.t!=="open").length};
 }
 
 // A career's interest profile: the full O*NET profile for generated careers (careers-bls.js),
@@ -1487,8 +1577,14 @@ function scoreCareer(car,P){
   flags.push(...secF);
   const ind=industryMatch(car); if(ind)total+=.02;
   // Field answers are things you told us directly, so they move the ranking more than general traits.
+  // Career ratings share this channel and its clamp (see RATE_VAL); ffb is the field share alone,
+  // which is what the field wording below is about.
   const fb=clamp(1.6*(P.boost[car.id]||0),-.2,.15); total+=fb;
-  if(fb<=-.05)flags.push("Clashes with what you said about "+FIELDQ[curField()].name);
+  const ffb=clamp(1.6*(P.fboost[car.id]||0),-.2,.15);
+  if(ffb<=-.05)flags.push("Clashes with what you said about "+FIELDQ[curField()].name);
+  const myRate=P.rated[car.id], liked=P.rateFrom[car.id]&&CAREER_BY_ID[P.rateFrom[car.id]];
+  if(myRate==="n")flags.unshift("You marked it Not for me");
+  const rateWhy=myRate==="y"?["You said you'd consider it."]:myRate==="m"?["You said maybe to it."]:liked?["Because you liked "+liked.n+"."]:[];
   // reasons
   // Only call it a reason when you clearly lean that way (.7+), not for middle-of-the-road answers.
   // x.trust is w/w0, so it already carries both discounts: a trait is worth putting in words only
@@ -1511,7 +1607,7 @@ function scoreCareer(car,P){
     .map(x=>x.diff>0?"Asks for more "+DIMS[x.k]+" than you want.":"Less "+DIMS[x.k]+" than you'd like.");
   const gapsSk=car.sk.filter(s=>!P.skills.has(s));
   const shown=.5+(clamp(total)-.5)*P.conf;
-  return {car,fit:Math.round(clamp(shown)*100),interest,ability,skillFit,dimSim,payFit,ind,hit,gapsSk,subjFit,outlook,why:[...(fb>=.05?["Lines up with what you said about "+FIELDQ[curField()].name+"."]:[]),...(subjFit>=.6?["Involves "+SUBJ_LABEL[subjTop].toLowerCase()+", which you picked."]:[]),...ints,...abr,...skr,...pros,...lows,...payr,...secR].slice(0,4),cons,flags};
+  return {car,fit:Math.round(clamp(shown)*100),interest,ability,skillFit,dimSim,payFit,ind,hit,gapsSk,subjFit,outlook,why:[...rateWhy,...(ffb>=.05?["Lines up with what you said about "+FIELDQ[curField()].name+"."]:[]),...(subjFit>=.6?["Involves "+SUBJ_LABEL[subjTop].toLowerCase()+", which you picked."]:[]),...ints,...abr,...skr,...pros,...lows,...payr,...secR].slice(0,4),cons,flags};
 }
 
 /* ============================================================
@@ -1533,6 +1629,11 @@ function cleanAnswers(a){
     const keys=VALUES.map(v=>v[0]), kept=o.filter(k=>keys.includes(k));
     a.rank_values=kept.length?[...kept,...keys.filter(k=>!kept.includes(k))]:null;
   }
+  // Career ratings are keyed by career id, and ids come and go when careers-bls.js is rebuilt. Keep
+  // only ids this build has, with a value it knows; an empty or malformed set is no ratings at all.
+  if(a&&"rate" in a){const r=a.rate, o={};
+    if(r&&typeof r==="object"&&!Array.isArray(r))for(const [k,v] of Object.entries(r))if(CAREER_BY_ID[k]&&RATE_VAL[v]!=null)o[k]=v;
+    a.rate=Object.keys(o).length?o:null}
   return a;
 }
 try{const s=localStorage.getItem(LS_KEY);if(s){const o=JSON.parse(s);if(o&&o.answers){state=o;state.answers=cleanAnswers(o.answers);state.profile=Object.assign(blankProfile(),o.profile||{});
@@ -1557,7 +1658,7 @@ function updateHeader(){
   document.getElementById("barfill").style.width=(100*n/scored.length)+"%";
   const chips=document.getElementById("chips");
   chips.innerHTML='<button data-go="-1" class="'+(state.page===-1?"cur":"")+'">Start</button>'+
-    PAGES.map((p,i)=>{const full=p.custom==="checkin"?checkinDone():(p.items.filter(it=>it.t!=="open").every(isAns)&&p.items.some(isAns));
+    PAGES.map((p,i)=>{const full=p.custom==="checkin"?checkinDone():p.custom==="rate"?Object.keys(ratingsOf(state.answers)).length>0:(p.items.filter(it=>it.t!=="open").every(isAns)&&p.items.some(isAns));
       return '<button data-go="'+i+'" class="'+(state.page===i?"cur ":"")+(full?"full":"")+'">'+esc(p.short)+'</button>'}).join("")+
     '<button data-go="99" class="'+(state.page===99?"cur":"")+'">Results</button>';
   const cur=chips.querySelector(".cur");
@@ -1603,6 +1704,7 @@ function render(){
   if(p===99)return renderResults();
   const pg=PAGES[p];
   if(pg.custom==="checkin")return renderCheckin();
+  if(pg.custom==="rate")return renderRate();
   const start=pageStart(p);
   const unanswered=pg.items.filter(it=>!isAns(it)&&it.t!=="open").length;
   if(pg.custom==="field"&&!pg.items.length){
@@ -1623,6 +1725,42 @@ function updateSkip(){
   const el=document.getElementById("skipline"), pg=PAGES[state.page]; if(!el||!pg||pg.custom==="checkin")return;
   const n=pg.items.filter(it=>!isAns(it)&&it.t!=="open").length;
   el.textContent=n?n+" left unanswered here. That's fine — skip and come back anytime.":"";
+}
+
+/* ---------- Career ratings ---------- */
+function ratePay(c){return kfmt(c.pay[0])+" to start, about "+kfmt(c.pay[1])+" a few years in"}
+/* One line on the work: O*NET's description for generated careers, cut to its first sentence;
+   hand-tuned careers have none, so their usual first and later titles stand in. */
+function rateWhat(c){
+  if(c.desc){const d=c.desc.split(/(?<=\.)\s/)[0];return d.length>180?d.slice(0,177).replace(/\s+\S*$/,"")+"…":d}
+  return c.start&&c.end?"Usually starts as "+c.start+" and can grow into "+c.end+".":(c.titles||"")}
+/* The way in: a stepping-stone job that leads here (STEPS) where there is one, else the career's own note. */
+function ratePath(c){const st=STEPS.find(x=>x.to.includes(c.id));
+  return st?"Often starts as "+st.n+" ("+st.pay+"). "+st.why:(c.step||"Usually needs "+EDU_NEED[c.edu]+".")}
+function rateCard(c){
+  const v=ratingsOf(state.answers)[c.id];
+  return '<div class="q rc'+(v?" ans":"")+'" id="rc-'+esc(c.id)+'"><p class="qt" style="margin-bottom:4px">'+esc(c.n)+'</p>'+
+    '<p class="small" style="margin:0 0 4px">'+esc(rateWhat(c))+'</p>'+
+    '<p class="small" style="margin:0 0 4px"><strong>Way in:</strong> '+esc(ratePath(c))+'</p>'+
+    '<p class="small" style="margin:0 0 10px"><strong>Pay:</strong> '+esc(ratePay(c))+' · usually needs '+esc(EDU_NEED[c.edu])+'</p>'+
+    '<div class="row3" role="group" aria-label="Would you consider '+esc(c.n)+'?">'+["y","m","n"].map(k=>'<button class="opt'+(v===k?" on":"")+'" aria-pressed="'+(v===k)+'" data-rate="'+esc(c.id)+'" data-v="'+k+'">'+RATE_LABEL[k]+'</button>').join("")+'</div></div>';
+}
+function rateClearBtn(){const n=Object.keys(ratingsOf(state.answers)).length;
+  return n?'<button class="btn ghost sm" data-act="rateclear">Clear my '+n+' rating'+(n===1?'':'s')+'</button>':''}
+function renderRate(){
+  const p=state.page, pg=PAGES[p], P=compute(true), r=readiness(P);
+  let h='<div class="kicker">Section '+(p+1)+' of '+PAGES.length+'</div><h2 class="sec">'+esc(pg.title)+'</h2><p class="lede">'+esc(pg.lede)+'</p>';
+  if(!r.ready){
+    h+='<div class="panel"><strong>Not enough to go on yet.</strong><p>The shortlist is built from your answers, and there aren\'t enough yet to rank careers. Answer '+r.need+' more'+(P.riN<6?', including some in the Interests sections,':'')+' and it will show up here. You can also skip this section.</p>'+
+      '<div class="nav" style="margin-top:8px"><button class="btn" data-go="'+firstUnansweredPage()+'">Answer more</button></div></div>';
+  }else{
+    const {list,extra}=rateShortlist(P);
+    h+='<p class="small" style="margin:-8px 0 16px">A Like moves that career up and gives a smaller lift to similar ones; Not for me moves it down. Neither can outweigh how well the work itself suits you. <span id="rateclr">'+rateClearBtn()+'</span></p>'+
+      list.map(rateCard).join("")+
+      (extra.length?'<h3 class="sub">Also rated</h3><p class="small">Careers you rated earlier that aren\'t on the shortlist now. Your ratings still count.</p>'+extra.map(rateCard).join(""):'');
+  }
+  h+='<div class="nav"><button class="btn ghost" data-go="'+(p-1)+'">← Back</button><button class="btn pri" data-go="'+(p===PAGES.length-1?99:p+1)+'">'+(p===PAGES.length-1?"See my results →":"Next section →")+'</button></div>';
+  app.innerHTML=h; updateHeader();
 }
 
 /* ---------- Check-in (resume + basics) ---------- */
@@ -1939,6 +2077,7 @@ function renderResults(){
   lastScored=scored;
   if(flat)h+='<div class="warnbox"><strong>Too close to call.</strong> Your top ten land within '+spread+' point'+(spread===1?'':'s')+' of each other, so the order between them is noise — read them as one shortlist, not a ranking. The eight <button class="btn sm" data-go="'+(PAGES.length-1)+'">open-ended questions</button>, and pasting the AI summary at the bottom of this page into an assistant, will tell you more than the order here does.</div>';
   h+=groups.map((g,i)=>resultCard(g.s,i+1,i<3,g)).join("");
+  h+=ratedPanel(P);
   h+='<div class="noprint"><h2 class="sec">Look up any career</h2><p class="lede">All '+scored.length.toLocaleString("en-US")+' careers are scored for you. Search to see where any job lands.</p>'+
     '<input type="search" id="careerSearch" placeholder="Try nurse, electrician, pilot, accountant…" aria-label="Search careers" autocomplete="off"><div id="searchOut"></div></div>';
   h+=dirsPanel();
@@ -2142,6 +2281,14 @@ function ansText(it){
   if(it.t==="pick")return v.filter(k=>k in SUBJ_LABEL).map(k=>SUBJ_LABEL[k]).join(", ");
   return String(v);
 }
+/* What the person rated, on the results page, with a way back to change or clear it. */
+function ratedPanel(P){
+  const r=P.rated, ids=Object.keys(r); const ri=PAGES.findIndex(p=>p.custom==="rate");
+  if(!ids.length)return '<p class="small noprint">You can also <button class="btn sm" data-go="'+ri+'">rate a shortlist of jobs</button> — saying which ones you\'d actually consider sharpens the ranking more than anything else you can add.</p>';
+  const by=k=>ids.filter(id=>r[id]===k).map(id=>CAREER_BY_ID[id].n);
+  return '<div class="panel"><strong>Jobs you rated</strong>'+["y","m","n"].filter(k=>by(k).length).map(k=>'<p class="small" style="margin:4px 0"><b>'+RATE_LABEL[k]+':</b> '+esc(by(k).join(", "))+'</p>').join("")+
+    '<p class="small">A Like lifts that career and similar ones; Not for me moves it down. Neither moves a career more than about 15 points.</p><div class="nav noprint" style="margin-top:6px"><button class="btn sm" data-go="'+ri+'">Change ratings</button>'+rateClearBtn()+'</div></div>';
+}
 function summaryText({P,scored,code,mbti}){
   const A=state.answers, pr=state.profile, L=[];
   L.push("You are an experienced, honest career coach. I just took the Career Combine, a self-assessment. My full results, answers, and resume are below. Please:");
@@ -2171,6 +2318,8 @@ function summaryText({P,scored,code,mbti}){
   L.push("Pay: min "+(P.minSet?"$"+P.minPay+"k":"not set")+", 5-yr target "+(P.targetSet?"$"+P.target+"k":"not set"));
   L.push("How much job security matters: "+(P.secure!=null?pct(P.secure)+"/100":"not answered"));
   L.push("Work-style dims (0-100, unanswered left out): "+Object.keys(DIMS).filter(k=>!P.skip.has(k)).map(k=>DIMS[k]+" "+pct(P.D[k])).join(", ")+", pay priority "+pct(P.D.pay)+", patience for a longer path "+pct(P.D.pat));
+  {const r=P.rated, by=k=>Object.keys(r).filter(id=>r[id]===k).map(id=>CAREER_BY_ID[id].n);
+   L.push(Object.keys(r).length?"Jobs I rated — would consider: "+(by("y").join(", ")||"none")+" | maybe: "+(by("m").join(", ")||"none")+" | not for me: "+(by("n").join(", ")||"none"):"Jobs I rated: none");}
   L.push("Skills found on resume (confirmed): "+([...P.skills].map(s=>SK[s][0]).join(", ")||"none"));
   L.push("");
   L.push("TOP 15:");
@@ -2225,6 +2374,15 @@ app.addEventListener("click",e=>{
     if(i<0)cur.push(b.dataset.v); else cur.splice(i,1);
     state.answers[it.id]=cur.length?cur:null; save(); rerenderItem(it); return;
   }
+  if(b.dataset.rate){
+    const id=b.dataset.rate, r=Object.assign({},ratingsOf(state.answers));
+    if(r[id]===b.dataset.v)delete r[id]; else r[id]=b.dataset.v;
+    state.answers.rate=Object.keys(r).length?r:null; save();
+    const card=document.getElementById("rc-"+id), c=CAREER_BY_ID[id]; if(card&&c){card.outerHTML=rateCard(c);
+      const nb=document.querySelector('#rc-'+id+' [data-v="'+b.dataset.v+'"]'); if(nb)nb.focus()}
+    const clr=document.getElementById("rateclr"); if(clr)clr.innerHTML=rateClearBtn();
+    return;
+  }
   if(b.dataset.id){
     const it=allItems().find(x=>x.id===b.dataset.id);
     let v=b.dataset.v; if(it.t==="lik"||it.t==="sjt"||it.t==="mc")v=Number(v);
@@ -2242,6 +2400,7 @@ app.addEventListener("click",e=>{
     // Draw before saving: if a backup from another build still can't be drawn, nothing has been
     // written to storage, so reloading the page gets the visitor back to their own answers.
     render();save();toast("Answers restored")}catch(err){toast("That doesn't look like a backup. Paste the full text you copied.")}return}
+  if(act==="rateclear"){state.answers.rate=null;save();render();toast("Ratings cleared");return}
   if(act==="reset"){document.getElementById("resetconfirm").hidden=false;return}
   if(act==="resetyes"){state={answers:{},page:-1,profile:blankProfile()};save();render();toast("Everything erased");return}
 });
